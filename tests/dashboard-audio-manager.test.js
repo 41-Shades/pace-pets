@@ -109,17 +109,6 @@ function fetchAudio() {
   );
 }
 
-function deferredPreferenceRead() {
-  let resolveRead;
-  const readPromise = new Promise((resolve) => {
-    resolveRead = resolve;
-  });
-  return {
-    readPromise,
-    resolveRead,
-  };
-}
-
 function deferredAudioFetch() {
   let resolveArrayBuffer;
   const arrayBufferPromise = new Promise((resolve) => {
@@ -155,6 +144,7 @@ beforeAll(async () => {
   await importExtensionScript("collector/extension/audio-preferences.js");
   await importExtensionScript("collector/extension/audio-clips.js");
   await importExtensionScript("collector/extension/dashboard-audio-manager.js");
+  await importExtensionScript("collector/extension/dashboard-audio-control.js");
 });
 
 beforeEach(() => {
@@ -190,7 +180,8 @@ describe("PacePetsDashboardAudioManager", () => {
     expect(manager.status()).toBe("ready");
   });
 
-  it("requests current-page audio before awaiting preference storage", async () => {
+  it("resumes in the volume gesture and keeps a later mute while storage is pending", async () => {
+    const pending = Promise.withResolvers();
     const events = [];
     class OrderedAudioContext extends FakeAudioContext {
       resume() {
@@ -200,8 +191,8 @@ describe("PacePetsDashboardAudioManager", () => {
     }
     const audioPreferences = preferences();
     audioPreferences.storeAudioPreference = vi.fn((preference) => {
-      events.push(`store:${preference.enabled}`);
-      return Promise.resolve({ error: null, ok: true });
+      events.push(preference);
+      return preference.enabled ? pending.promise : { error: null, ok: true };
     });
     const manager = globalThis.PacePetsDashboardAudioManager.create({
       AudioContextConstructor: OrderedAudioContext,
@@ -210,21 +201,28 @@ describe("PacePetsDashboardAudioManager", () => {
       preferences: audioPreferences,
     });
 
-    await expect(manager.setEnabled(true)).resolves.toMatchObject({
-      status: "ready",
+    const control = globalThis.PacePetsDashboardAudioControl.createController({
+      audioManager: manager,
     });
-
-    expect(events).toEqual(["resume", "store:true"]);
+    const raised = control.setVolumePercent(20);
+    await expect(control.setVolumePercent(0)).resolves.toBe("muted");
+    pending.resolve({ ok: true });
+    await expect(raised).resolves.toBe("muted");
+    expect(events).toEqual([
+      "resume",
+      { enabled: true, volume: 0.2 },
+      { enabled: false, volume: 0.2 },
+    ]);
   });
 
   it("does not let stale preference reads overwrite user toggles", async () => {
-    const deferredRead = deferredPreferenceRead();
+    const deferredRead = Promise.withResolvers();
     const manager = globalThis.PacePetsDashboardAudioManager.create({
       AudioContextConstructor: FakeAudioContext,
       clips: clipRegistry(),
       fetchAudio: fetchAudio(),
       preferences: {
-        readAudioPreference: vi.fn(() => deferredRead.readPromise),
+        readAudioPreference: vi.fn(() => deferredRead.promise),
         storeAudioPreference: vi.fn(() =>
           Promise.resolve({ error: null, ok: true }),
         ),
@@ -237,7 +235,7 @@ describe("PacePetsDashboardAudioManager", () => {
     await expect(manager.setEnabled(true)).resolves.toMatchObject({
       status: "ready",
     });
-    deferredRead.resolveRead({
+    deferredRead.resolve({
       error: null,
       value: { enabled: false, volume: 0.6 },
     });

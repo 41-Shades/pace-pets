@@ -260,9 +260,9 @@ describe("Push water renderer", () => {
 
     expect(rect).toHaveBeenCalledTimes(1);
     expect(math.sin).toHaveBeenCalledTimes(6);
-    expect(context2d.moveTo).toHaveBeenCalledTimes(3);
+    expect(context2d.moveTo).toHaveBeenCalledTimes(2);
+    expect(context2d.clip).toHaveBeenCalledOnce();
     expect(context2d.moveTo.mock.calls.map((call) => call[1])).toEqual([
-      context2d.moveTo.mock.calls[0][1],
       context2d.moveTo.mock.calls[0][1],
       context2d.moveTo.mock.calls[0][1],
     ]);

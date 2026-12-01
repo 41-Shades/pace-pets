@@ -13,10 +13,16 @@ function deferredPromise() {
 }
 
 beforeAll(async () => {
+  await importExtensionScript("collector/extension/usage-values.js");
+  await importExtensionScript("collector/extension/usage-windows.js");
+  await importExtensionScript("collector/extension/held-zero-state.js");
   await importExtensionScript("collector/extension/dashboard-state-loader.js");
   await importExtensionScript("collector/extension/dashboard-app-core.js");
   await importExtensionScript("collector/extension/dashboard-state-methods.js");
   await importExtensionScript("collector/extension/dashboard-event-methods.js");
+  await importExtensionScript(
+    "collector/extension/dashboard-history-timing-methods.js",
+  );
   await importExtensionScript(
     "collector/extension/dashboard-history-methods.js",
   );
@@ -38,9 +44,11 @@ function storageApp(readState) {
   vi.stubGlobal("CodexUsageHistory", {
     HISTORY_STORAGE_KEY: "history",
     REFRESH_STATUS_STORAGE_KEY: "status",
-    normalizeRefreshStatus: (value) => value,
+    normalizeRefreshStatus: (value) => value ?? null,
+    normalizeHistory: (value) => value ?? { samples: [] },
   });
   const app = Object.create(globalThis.PacePetsDashboardApp.prototype);
+  app.elements = { clearDataError: { textContent: "" } };
   app.DEVELOPER_OPTIONS_STORAGE_KEY = "developerOptions";
   app.EXTENSION_STORAGE = {
     isLocalArea: (area) => area === "local",
@@ -73,6 +81,42 @@ function dashboardState(refreshStatus) {
 }
 
 describe("dashboard refresh-status storage ordering", () => {
+  it("forgets a peer's cleared hold before reloading an expired reading from the same window", async () => {
+    const pending = deferredPromise();
+    const { app, storageListener } = storageApp(() => pending.promise);
+    const load = vi.spyOn(app, "loadDashboard");
+    const resetsAt = "2026-05-25T12:00:00.000Z";
+    const windows = {
+      weekly: { resetsAt, remainingPercent: 0, windowMinutes: 10080 },
+    };
+    app.currentHeldZeroStates = {
+      weekly: { resetsAt, stateKey: "singularity" },
+    };
+    app.currentRefreshStatus = { heldZeroStates: app.currentHeldZeroStates };
+    app.presentedStateKeysByWindow = () => ({ weekly: "muted" });
+    storageListener(
+      {
+        history: { oldValue: app.currentHistory },
+        status: { oldValue: app.currentRefreshStatus },
+      },
+      "local",
+    );
+    expect(app.currentHeldZeroStates).toEqual({});
+    expect(app.currentHistory.samples).toEqual([]);
+    expect(app.currentRefreshStatus).toBeNull();
+    const state = dashboardState({ ok: true });
+    state.history.samples = [{ windows }];
+    pending.resolve(state);
+    await load.mock.results[0].value;
+    expect(
+      app.updateCurrentHeldZeroStates(
+        app.currentHistory,
+        app.currentRefreshStatus,
+        windows,
+        Date.parse(resetsAt) + 60_000,
+      ),
+    ).toEqual({});
+  });
   it.each(["resolve", "reject"])(
     "keeps a newer failure authoritative when the older load will %s",
     async (settlement) => {
@@ -133,5 +177,45 @@ describe("dashboard refresh-status storage ordering", () => {
         refreshChart: false,
       },
     );
+  });
+});
+
+it("renders the committed history and status together if the dashboard reread fails", async () => {
+  const { app, storageListener } = storageApp(async () => {
+    throw new Error("Read failed");
+  });
+  const status = { ok: true, refreshedAt: "2026-05-25T12:01:00Z" };
+  const history = { samples: [{ id: "new" }] };
+  storageListener(
+    { history: { newValue: history }, status: { newValue: status } },
+    "local",
+  );
+  await vi.waitFor(() =>
+    expect(app.renderHistory).toHaveBeenCalledWith(history, status),
+  );
+});
+
+describe("dashboard usage check deadline", () => {
+  it("keeps a new deadline when the initial storage read resolves later", async () => {
+    const key = "pacePetsManualRefreshCooldownUntil";
+    vi.stubGlobal("PacePetsRefreshControl", {
+      REFRESH_COOLDOWN_STORAGE_KEY: key,
+    });
+    const { app } = storageApp(vi.fn());
+    const initial = deferredPromise();
+    app.EXTENSION_STORAGE.getLocal = vi.fn(() => initial.promise);
+    app.dashboardStatus = { setRefreshCooldown: vi.fn() };
+    let onChange;
+    chrome.storage.onChanged.addListener = (listener) => {
+      onChange = listener;
+    };
+
+    app.bindRefreshCooldown();
+    onChange({ [key]: { newValue: "2026-05-25T12:01:00Z" } }, "local");
+    initial.resolve({});
+    await initial.promise;
+    expect(
+      app.dashboardStatus.setRefreshCooldown,
+    ).toHaveBeenCalledExactlyOnceWith("2026-05-25T12:01:00Z");
   });
 });

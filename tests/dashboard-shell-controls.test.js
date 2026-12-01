@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -19,6 +20,17 @@ function toggleElement() {
 
 function createControls() {
   const motionToggle = toggleElement();
+  const markup = readFileSync(
+    path.join(projectRoot, "collector/extension/dashboard.html"),
+    "utf8",
+  );
+  const motionButton = markup.match(
+    /<button\b[^>]*\bid="motion-toggle"[^>]*>/,
+  )[0];
+  motionToggle.setAttribute(
+    "aria-label",
+    motionButton.match(/aria-label="([^"]+)"/)[1],
+  );
   const themeToggle = toggleElement();
   const onMotionPreferenceChanged = vi.fn();
   const refreshThemeSensitiveViews = vi.fn();
@@ -87,12 +99,10 @@ describe("PacePetsDashboardShellControls preference sync", () => {
 
     expect(globalThis.document.documentElement.dataset.motion).toBe("off");
     expect(motionToggle.attributes.get("aria-pressed")).toBe("false");
-    expect(motionToggle.attributes.get("aria-label")).toBe(
-      "Turn motion effects on",
-    );
+    expect(motionToggle.attributes.get("aria-label")).toBe("Animations");
     expect(setTooltipText).toHaveBeenLastCalledWith(
       motionToggle,
-      "Turn motion effects on",
+      "Resume animations",
     );
     expect(onMotionPreferenceChanged).toHaveBeenCalledWith("off");
     expect(
@@ -101,7 +111,8 @@ describe("PacePetsDashboardShellControls preference sync", () => {
   });
 
   it("restores the default when a peer removes the motion preference", () => {
-    const { onMotionPreferenceChanged } = createControls();
+    const { motionToggle, onMotionPreferenceChanged, setTooltipText } =
+      createControls();
 
     storageListeners.get("storage")({
       key: "pace-pets-dashboard-motion",
@@ -109,6 +120,12 @@ describe("PacePetsDashboardShellControls preference sync", () => {
     });
 
     expect(globalThis.document.documentElement.dataset.motion).toBe("on");
+    expect(motionToggle.attributes.get("aria-label")).toBe("Animations");
+    expect(motionToggle.attributes.get("aria-pressed")).toBe("true");
+    expect(setTooltipText).toHaveBeenLastCalledWith(
+      motionToggle,
+      "Pause animations",
+    );
     expect(onMotionPreferenceChanged).toHaveBeenCalledWith("on");
   });
 

@@ -153,10 +153,10 @@
       }
 
       if (status === AUDIO_MANAGER.STATUS_MUTED) {
-        if ((this.manager.volume?.() ?? DEFAULT_RESTORE_VOLUME) <= 0) {
-          await this.manager.setVolume(DEFAULT_RESTORE_VOLUME);
-        }
-        await this.manager.setEnabled(true);
+        await this.manager.setEnabled(
+          true,
+          this.manager.volume() || DEFAULT_RESTORE_VOLUME,
+        );
       } else if (status === AUDIO_MANAGER.STATUS_NEEDS_GESTURE) {
         await this.manager.resume();
       } else {
@@ -172,18 +172,10 @@
         0,
         Math.min(MAX_VOLUME_PERCENT, Number(percent) || 0),
       );
-      if (volume <= 0) {
+      if (volume > 0) {
+        await this.manager.setEnabled(true, volume / MAX_VOLUME_PERCENT);
+      } else {
         await this.manager.setEnabled(false);
-        this.updateControls();
-        return this.status();
-      }
-
-      const initialStatus = this.status();
-      await this.manager.setVolume(volume / MAX_VOLUME_PERCENT);
-      if (initialStatus === AUDIO_MANAGER.STATUS_MUTED) {
-        await this.manager.setEnabled(true);
-      } else if (initialStatus === AUDIO_MANAGER.STATUS_NEEDS_GESTURE) {
-        await this.manager.resume();
       }
 
       this.updateControls();

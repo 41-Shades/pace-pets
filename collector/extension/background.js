@@ -46,7 +46,7 @@ async function selectBadgeWindowFromContextMenu(menuItemId) {
   });
 }
 
-async function runBadgePresentationRefresh() {
+async function refreshOnStartup() {
   return PacePetsBackgroundTransitionRefresh.run({
     lastRefreshState: REFRESH_RUNNER.currentRefreshState(),
     readHistory: CodexUsageHistory.readHistory,
@@ -77,7 +77,7 @@ function scheduleRefresh() {
     badgePresentation.name,
     PacePetsRefreshSchedule.alarmCreateOptions(badgePresentation),
   );
-  runBadgePresentationRefresh().catch((error) => {
+  refreshOnStartup().catch((error) => {
     console.warn("Codex usage badge presentation refresh failed:", error);
   });
 }
@@ -107,7 +107,6 @@ function handleBadgeStorageChange({
   }
   REFRESH_RUNNER.updatePaceBadgeFromHistory({
     clearWhenEmpty: historyChanged || developerOptionsChanged,
-    persistPresentation: !REFRESH_RUNNER.scheduledRefreshActive(),
   }).catch((error) => {
     console.warn("Codex usage badge update failed:", error);
   });
@@ -132,7 +131,12 @@ function handleStorageChange(changes, areaName) {
   if (!Object.values(flags).some(Boolean)) {
     return;
   }
-  handleBadgeStorageChange(flags);
+  if (
+    !changes[CodexUsageHistory.REFRESH_STATUS_STORAGE_KEY]?.newValue?.ok ||
+    flags.developerOptionsChanged
+  ) {
+    handleBadgeStorageChange(flags);
+  }
   syncContextMenusForStorageChange(flags);
 }
 
@@ -200,12 +204,17 @@ chrome.contextMenus?.onClicked?.addListener((info) => {
 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === PacePetsRefreshSchedule.USAGE_REFRESH_ALARM_NAME) {
-    REFRESH_RUNNER.runScheduledRefresh();
+    REFRESH_RUNNER.runScheduledRefresh().catch((error) => {
+      console.warn("Codex usage refresh failed:", error);
+    });
     return;
   }
 
-  if (alarm.name === PacePetsRefreshSchedule.BADGE_PRESENTATION_ALARM_NAME) {
-    runBadgePresentationRefresh().catch((error) => {
+  if (
+    alarm.name === PacePetsRefreshSchedule.BADGE_PRESENTATION_ALARM_NAME &&
+    !REFRESH_RUNNER.scheduledRefreshActive()
+  ) {
+    REFRESH_RUNNER.updatePaceBadgeFromHistory().catch((error) => {
       console.warn("Codex usage badge presentation update failed:", error);
     });
   }

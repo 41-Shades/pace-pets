@@ -27,6 +27,41 @@ function normalizedSample(id, collectedAt, resetAfterSeconds) {
 }
 
 describe("relative usage reset normalization", () => {
+  it.each([
+    { reset_at: 1e20 },
+    { reset_after_seconds: 1e308 },
+    { reset_at: { toString: null } },
+  ])(
+    "keeps a valid window when a sibling reset exceeds the date range",
+    (reset) => {
+      const usage = rawFiveHourUsage(3600);
+      usage.subscription.secondary = {
+        used_percent: 10,
+        window_duration_mins: 10080,
+        ...reset,
+      };
+      const { normalizeWhamUsage } = globalThis.CodexWeeklyUsage;
+      expect(Object.keys(normalizeWhamUsage(usage).windows)).toEqual([
+        "fiveHour",
+      ]);
+      expect(() =>
+        normalizeWhamUsage({ secondary: usage.subscription.secondary }),
+      ).toThrow("ChatGPT usage response changed");
+    },
+  );
+
+  it("uses a valid relative reset when the absolute reset is out of range", () => {
+    const usage = rawFiveHourUsage(3600);
+    const { normalizeWhamUsage } = globalThis.CodexWeeklyUsage;
+    const expected = normalizeWhamUsage(usage);
+    usage.subscription.primary.reset_at = 1e20;
+    expect(normalizeWhamUsage(usage)).toEqual(expected);
+    usage.subscription.primary.resetAt = "2026-05-25T16:05:00Z";
+    expect(normalizeWhamUsage(usage).windows.fiveHour.resetsAt).toBe(
+      "2026-05-25T16:05:00.000Z",
+    );
+  });
+
   it("keeps reset timestamps stable across poll timing jitter", () => {
     vi.setSystemTime(new Date("2026-05-25T12:00:00.125Z"));
     const firstReset = globalThis.CodexWeeklyUsage.normalizeWhamUsage(
@@ -50,6 +85,23 @@ describe("relative usage reset normalization", () => {
 
     expect(reset).toBe("2026-05-25T12:01:00.000Z");
   });
+
+  it.each([0, -1])(
+    "treats a %i-second exhausted window as already ended",
+    (seconds) => {
+      vi.setSystemTime(new Date("2026-05-25T12:00:45Z"));
+      const usage = rawFiveHourUsage(seconds);
+      usage.subscription.primary.remaining_percent = 0;
+      const windowData =
+        globalThis.CodexWeeklyUsage.normalizeWhamUsage(usage).windows.fiveHour;
+      expect(windowData.resetsAt).toBe("2026-05-25T12:00:00.000Z");
+      expect(
+        globalThis.PacePetsLogic.pacePresentationForWindow(windowData, {
+          atMs: Date.now(),
+        }).state.key,
+      ).toBe("muted");
+    },
+  );
 
   it("compacts equivalent jittered polls into the plateau interval", () => {
     vi.setSystemTime(new Date("2026-05-25T12:00:00.125Z"));

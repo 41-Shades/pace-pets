@@ -31,7 +31,7 @@ install. Stored samples are bounded by code constants and contain only:
 Other local state is separated by its required lifetime:
 
 - `chrome.storage.local` stores the selected toolbar-badge usage window, safe
-  refresh status, the manual-refresh cooldown timestamp, and the dashboard
+  refresh status, the usage-check cooldown timestamp, and the dashboard
   audio enabled/volume preference.
 - Each dashboard page stores its own selected usage window in page-scoped
   `sessionStorage` so open dashboards can use different windows.

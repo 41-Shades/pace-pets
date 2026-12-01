@@ -72,5 +72,9 @@ describe("dashboard info template", () => {
     expect(footer.children).toHaveLength(2);
     expect(footer.children[0].attributes.get("class")).toBe("info-panel-meta");
     expect(footer.children[1].attributes.get("id")).toBe("clear-data-button");
+    const content = findByClass(shell, "info-panel-content");
+    const alert = content.children[content.children.indexOf(footer) + 1];
+    expect(alert.attributes.get("id")).toBe("clear-data-error");
+    expect(alert.attributes.get("role")).toBe("alert");
   });
 });

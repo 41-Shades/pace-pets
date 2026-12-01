@@ -10,16 +10,10 @@
     <main>
       <header>
         <h1>Extension Setup</h1>
-        <p class="summary">
-          The Chrome extension reads the ChatGPT/Codex usage endpoint with your
-          existing signed-in browser session after you grant optional ChatGPT
-          site access, stores bounded safe history in extension-local storage,
-          and renders the Pace Pets dashboard.
-        </p>
         <nav aria-label="Extension sections">
           <a href="./index.html">Docs Home</a>
           <a href="#install">Install</a>
-          <a href="#refresh">Refresh</a>
+          <a href="#refresh">Refresh and Badge</a>
           <a href="#stored-data">Stored Data</a>
           <a href="#custom-icons">Custom Icons</a>
           <a href="#chart">Chart Asset</a>
@@ -29,137 +23,74 @@
       <section id="install">
         <h2>Install</h2>
         <h3>Chrome Web Store</h3>
-        <ol>
-          <li>
-            Open the
-            <a
-              href="https://chromewebstore.google.com/detail/pace-pets/dgemeohjkjclceamjacmfneodafbcbdk"
-              >Pace Pets Chrome Web Store listing</a
-            >.
-          </li>
-          <li>Add Pace Pets to Chrome.</li>
-          <li>Click the Pace Pets toolbar icon to open the dashboard.</li>
-          <li>
-            Use the dashboard refresh control to grant ChatGPT site access and
-            run the first usage check.
-          </li>
-        </ol>
+        <p>
+          Install
+          <a
+            href="https://chromewebstore.google.com/detail/pace-pets/dgemeohjkjclceamjacmfneodafbcbdk"
+            >Pace Pets from the Chrome Web Store</a
+          >. Chrome handles updates.
+        </p>
 
         <h3>Unpacked Source</h3>
         <ol>
-          <li>Open <code>chrome://extensions</code>.</li>
-          <li>Enable Developer Mode.</li>
-          <li>Click Load unpacked.</li>
+          <li>Clone or download the Pace Pets repository.</li>
           <li>
-            Select the <code>collector/extension</code> folder from this
-            project.
+            Open <code>chrome://extensions</code> and enable
+            <strong>Developer mode</strong>.
           </li>
-          <li>Click the Pace Pets toolbar icon to open the dashboard.</li>
           <li>
-            Use the dashboard refresh control to grant ChatGPT site access and
-            run the first usage check.
+            Choose <strong>Load unpacked</strong> and select
+            <code>collector/extension</code>.
           </li>
         </ol>
+        <p>Reload Pace Pets from that page after updating the source.</p>
+
+        <h3>First Usage Check</h3>
+        <p>
+          Sign in to ChatGPT in the same Chrome profile. Click the Pace Pets
+          toolbar icon, then select <strong>Allow &amp; check</strong> to grant
+          ChatGPT site access and run the first check.
+        </p>
       </section>
 
       <section id="refresh">
-        <h2>Refresh Behavior</h2>
-        <ul>
-          <li>
-            Refreshes every five minutes from the background worker after
-            ChatGPT site access is granted.
-          </li>
-          <li>
-            The first scheduled refresh runs shortly after install/startup.
-          </li>
-          <li>
-            A small refresh control appears beside the status dot only when a
-            manual check is actionable, such as missing sign-in, failed check,
-            stale check, or first-run waiting states.
-          </li>
-          <li>
-            If the toolbar badge shows <code>!</code>, confirm Chrome is signed
-            in to ChatGPT, then use the dashboard refresh control if it is
-            visible.
-          </li>
-          <li>
-            Right-click the toolbar icon to choose an available badge view. Pace
-            Pets offers only the usage windows reported by the signed-in
-            account's latest successful check; a reported 300-minute window
-            makes the <code>5h</code> view available. A
-            <code>Brake hard!</code> window temporarily takes over the badge
-            with its <code>7d</code> or <code>5h</code> label until the critical
-            pace clears.
-          </li>
-        </ul>
+        <h2>Refresh and Badge</h2>
+        <p>
+          Pace Pets checks usage automatically after you grant ChatGPT site
+          access. Right-click the toolbar icon to choose a badge window from the
+          latest successful check. During <strong>Brake hard!</strong> the badge
+          can temporarily show the critical window.
+        </p>
+        <p>
+          A <code>!</code> badge means the latest check failed. Open the
+          dashboard for details, confirm that you are signed in to ChatGPT in
+          the same Chrome profile and that Pace Pets has site access, then
+          select <strong>Check now</strong> to retry.
+        </p>
       </section>
 
       <section id="stored-data">
         <h2>Stored Data</h2>
         <p>
-          The extension stores only normalized usage history in
-          <code>chrome.storage.local</code>.
+          Pace Pets keeps usage history in your Chrome profile. See
+          <a href="../PRIVACY.md">Privacy</a> and the
+          <a href="./reference/storage-schema.md">Storage Schema</a>.
         </p>
-        <p>
-          The generated storage schema reference is maintained from the runtime
-          storage contracts and sample fixture in
-          <code>docs/reference/storage-schema.md</code>.
-        </p>
-        <ul>
-          <li>Cookies and browser session state remain in Chrome.</li>
-          <li>
-            The extension may read a ChatGPT session token in memory during
-            refresh, but it does not persist or log it.
-          </li>
-          <li>
-            Chrome may describe optional ChatGPT site access as permission to
-            read and change site data; Pace Pets uses it only for background
-            session and usage endpoint requests.
-          </li>
-          <li>
-            No cookies, tokens, raw responses, account IDs, raw page text, or
-            raw HTML are stored locally.
-          </li>
-          <li>
-            The rare Singularity visual transition uses generated in-memory
-            canvas fragments and does not capture, store, or upload screenshots.
-          </li>
-          <li>
-            History is bounded to 14 days or 500 samples, whichever is smaller.
-          </li>
-          <li>
-            The collector uses an undocumented ChatGPT web endpoint and may need
-            maintenance if that endpoint or response shape changes.
-          </li>
-        </ul>
       </section>
 
       <section id="custom-icons">
         <h2>Custom Icons</h2>
         <p>
-          Replace PNG files under
-          <code>collector/extension/themes/default/</code> to customize the
-          local extension artwork. Keep the existing filenames for a no-code
-          swap, then reload the unpacked extension from
-          <code>chrome://extensions</code>.
-        </p>
-        <p>
-          The theme asset mapping lives in
-          <code>collector/extension/themes/default/asset-manifest.js</code>. App
-          icon paths also have to stay aligned with
-          <code>collector/extension/manifest.json</code> because Chrome reads
-          them directly from its extension manifest.
+          To swap artwork in an unpacked install, follow the
+          <a href="./guides/custom-icons.md">Custom Icons guide</a>.
         </p>
       </section>
 
       <section id="chart">
         <h2>Chart Asset</h2>
         <p>
-          Chart.js is loaded from
-          <code>collector/extension/vendor/chart.umd.min.js</code>. After
-          changing the pinned package version, run
-          <code>npm run vendor:chart</code> to refresh the vendored browser
-          bundle.
+          See the <a href="../README.md#development">development notes</a> for
+          refreshing the bundled Chart.js asset.
         </p>
       </section>
     </main>

@@ -75,9 +75,6 @@ describe("PacePetsRefreshControl manual refresh", () => {
     expect(
       refreshControl.isManualRefreshCooldownResponse(cooldownResponse),
     ).toBe(true);
-    expect(
-      refreshControl.responseCooldownUntilMs(cooldownResponse, 2_000),
-    ).toBe(3_250);
     expect(refreshControl.manualRefreshResponseFailed(cooldownResponse)).toBe(
       false,
     );
@@ -108,45 +105,28 @@ describe("PacePetsRefreshControl manual refresh", () => {
       refreshStatus: null,
       message: "Bearer [redacted] failed",
     });
-    expect(refreshControl.responseCooldownUntilMs({ ok: false }, 2_000)).toBe(
-      null,
-    );
   });
 });
 
-describe("PacePetsRefreshControl persistent manual refresh cooldown", () => {
-  it("normalizes persistent manual refresh cooldown storage", () => {
+describe("PacePetsRefreshControl persistent usage refresh cooldown", () => {
+  it("normalizes persistent usage refresh cooldown storage", () => {
     const refreshControl = globalThis.PacePetsRefreshControl;
     const nowMs = Date.parse("2026-05-25T12:00:00.000Z");
     const cooldownUntil = "2026-05-25T12:01:00.000Z";
     const poisonedCooldownUntil = "2026-05-25T13:00:00.000Z";
 
-    expect(refreshControl.MANUAL_REFRESH_COOLDOWN_STORAGE_KEY).toBe(
+    expect(refreshControl.REFRESH_COOLDOWN_STORAGE_KEY).toBe(
       "pacePetsManualRefreshCooldownUntil",
     );
-    expect(refreshControl.manualRefreshCooldownUntilMs(cooldownUntil)).toBe(
+    expect(refreshControl.refreshCooldownUntilMs(cooldownUntil)).toBe(
       Date.parse(cooldownUntil),
     );
-    expect(refreshControl.manualRefreshCooldownUntilMs("not a date")).toBe(0);
+    expect(refreshControl.refreshCooldownUntilMs("not a date")).toBe(0);
     expect(
-      refreshControl.manualRefreshCooldownUntilMs(poisonedCooldownUntil, nowMs),
+      refreshControl.refreshCooldownUntilMs(poisonedCooldownUntil, nowMs),
     ).toBe(0);
     expect(
       refreshControl.cooldownRemainingMs(poisonedCooldownUntil, nowMs),
     ).toBe(0);
-    expect(
-      refreshControl.manualRefreshCooldownStorageValue(
-        Date.parse(cooldownUntil),
-      ),
-    ).toBe(cooldownUntil);
-    expect(refreshControl.manualRefreshCooldownStorageValue("not a date")).toBe(
-      null,
-    );
-    expect(
-      refreshControl.manualRefreshCooldownStorageValue(
-        poisonedCooldownUntil,
-        nowMs,
-      ),
-    ).toBeNull();
   });
 });

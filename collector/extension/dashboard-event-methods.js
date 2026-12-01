@@ -79,20 +79,9 @@
           restoreFocus: !this.appTooltips.isPointerClick(event),
         });
       });
-      this.elements.clearDataButton.addEventListener("click", (event) => {
-        this.elements.clearDataButton.disabled = true;
-        this.clearLocalUsageData()
-          .catch((error) => {
-            console.warn("Could not clear local usage data:", error.message);
-          })
-          .finally(() => {
-            this.elements.clearDataButton.disabled = false;
-          });
-        this.appTooltips.releasePointerClickFocus(
-          event,
-          this.elements.clearDataButton,
-        );
-      });
+      this.elements.clearDataButton.addEventListener("click", (event) =>
+        this.handleClearDataClick(event),
+      );
       this.elements.infoOverlay.addEventListener("click", (event) => {
         if (event.target === this.elements.infoOverlay) {
           this.shellControls.hideInfoPanel({
@@ -100,6 +89,22 @@
           });
         }
       });
+    },
+
+    async handleClearDataClick(event) {
+      const { clearDataButton, clearDataError } = this.elements;
+      clearDataButton.disabled = true;
+      clearDataError.textContent = "";
+      this.appTooltips.releasePointerClickFocus(event, clearDataButton);
+      try {
+        await this.clearLocalUsageData();
+      } catch (error) {
+        console.warn("Could not clear local usage data:", error.message);
+        clearDataError.textContent =
+          this.REFRESH_CONTROL.CLEAR_USAGE_DATA_FAILURE_MESSAGE;
+      } finally {
+        clearDataButton.disabled = false;
+      }
     },
 
     bindTooltipEvents() {
@@ -191,6 +196,29 @@
       this.appTooltips.hide();
     },
 
+    bindRefreshCooldown() {
+      const key = PacePetsRefreshControl.REFRESH_COOLDOWN_STORAGE_KEY;
+      let receivedChange = false;
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (
+          this.EXTENSION_STORAGE.isLocalArea(area) &&
+          Object.hasOwn(changes, key)
+        ) {
+          receivedChange = true;
+          this.dashboardStatus.setRefreshCooldown(changes[key].newValue);
+        }
+      });
+      this.EXTENSION_STORAGE.getLocal(key)
+        .then((items) => {
+          if (!receivedChange) {
+            this.dashboardStatus.setRefreshCooldown(items[key]);
+          }
+        })
+        .catch((error) =>
+          console.warn("Could not read the usage check deadline:", error),
+        );
+    },
+
     bindStorageEvents() {
       chrome.storage.onChanged.addListener((changes, areaName) => {
         this.syncAudioPreferenceChange(changes, areaName);
@@ -198,6 +226,10 @@
           return;
         }
 
+        const historyChange = changes[CodexUsageHistory.HISTORY_STORAGE_KEY];
+        if (historyChange && historyChange.newValue === undefined) {
+          this.cacheClearedUsageData();
+        }
         if (this.renderRefreshStatusChange(changes)) {
           return;
         }
@@ -282,7 +314,9 @@
         this.currentHistory = CodexUsageHistory.normalizeHistory(
           historyChange.newValue,
         );
-        this.currentRefreshStatus = null;
+        this.currentRefreshStatus = CodexUsageHistory.normalizeRefreshStatus(
+          changes[CodexUsageHistory.REFRESH_STATUS_STORAGE_KEY]?.newValue,
+        );
         this.renderHistory(this.currentHistory, this.currentRefreshStatus);
         return;
       }
@@ -320,6 +354,7 @@
       this.bindTooltipEvents();
       this.bindDocumentEvents();
       this.bindStorageEvents();
+      this.bindRefreshCooldown();
       this.bindPermissionEvents();
       this.bindWindowEvents();
     },

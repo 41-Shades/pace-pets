@@ -124,6 +124,12 @@
 
     commitClearedDashboardState(response) {
       this.dashboardStateLoader.invalidate();
+      this.cacheClearedUsageData(response);
+      this.renderHistory(this.currentHistory, this.currentRefreshStatus);
+    },
+
+    cacheClearedUsageData(response = {}) {
+      this.elements.clearDataError.textContent = "";
       this.currentHeldZeroStates = {};
       this.currentHistory = CodexUsageHistory.normalizeHistory(
         response.history,
@@ -131,7 +137,6 @@
       this.currentRefreshStatus = CodexUsageHistory.normalizeRefreshStatus(
         response.refreshStatus,
       );
-      this.renderHistory(this.currentHistory, this.currentRefreshStatus);
     },
 
     async recoverFailedClear(priorPresentationAuthoritative) {
@@ -139,7 +144,7 @@
         await this.loadDashboard();
         return;
       } catch {
-        // The prior presentation remains the only safe local recovery option.
+        // Preserve the original clear error.
       }
       if (
         priorPresentationAuthoritative &&

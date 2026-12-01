@@ -311,31 +311,38 @@
     },
 
     startResetExhaustedArmAnimation(armPath) {
+      let lastPath = ARM_MOTION.REST_PATH;
+      armPath.setAttribute("d", lastPath);
       if (!this.motionPreferenceEnabled()) {
-        armPath.setAttribute("d", ARM_MOTION.REST_PATH);
         return;
       }
 
-      this.resetExhaustedArmAnimationFrame = window.requestAnimationFrame(
-        (startedAt) => {
-          const renderArmFrame = (now) => {
-            const progress = Math.min(
-              Math.max((now - startedAt) / ARM_MOTION.DURATION_MS, 0),
-              1,
-            );
-            armPath.setAttribute("d", ARM_MOTION.pathAtProgress(progress));
-            if (progress < 1) {
-              this.resetExhaustedArmAnimationFrame =
-                window.requestAnimationFrame(renderArmFrame);
-              return;
-            }
-
-            this.resetExhaustedArmAnimationFrame = null;
-          };
-
-          renderArmFrame(startedAt);
-        },
-      );
+      let startedAt;
+      const requestFrame = () => {
+        this.resetExhaustedSequenceStartTimer = null;
+        this.resetExhaustedArmAnimationFrame =
+          window.requestAnimationFrame(render);
+      };
+      const render = (now) => {
+        startedAt ??= now;
+        this.resetExhaustedArmAnimationFrame = null;
+        const progress = (now - startedAt) / ARM_MOTION.DURATION_MS;
+        const { path, holdUntil } = ARM_MOTION.sampleFrame(progress);
+        if (path !== lastPath) {
+          armPath.setAttribute("d", path);
+          lastPath = path;
+        }
+        if (holdUntil === null) {
+          requestFrame();
+        } else if (holdUntil < 1) {
+          const deadline = startedAt + holdUntil * ARM_MOTION.DURATION_MS;
+          this.resetExhaustedSequenceStartTimer = window.setTimeout(
+            requestFrame,
+            Math.max(0, deadline - performance.now()),
+          );
+        }
+      };
+      requestFrame();
     },
 
     startResetExhaustedArmSequence({ sequenceDelayMs = 0 } = {}) {
@@ -349,7 +356,6 @@
           return;
         }
 
-        armPath.setAttribute("d", ARM_MOTION.REST_PATH);
         this.startResetExhaustedArmAnimation(armPath);
       }, sequenceDelayMs);
     },

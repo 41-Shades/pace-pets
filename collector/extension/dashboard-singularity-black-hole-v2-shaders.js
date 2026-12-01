@@ -3,7 +3,6 @@
 
   const VERTEX_SHADER_SOURCE = `
 attribute vec2 a_position;
-
 void main() {
   gl_Position = vec4(a_position, 0.0, 1.0);
 }
@@ -15,11 +14,11 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-
 uniform vec2 u_resolution;
 uniform float u_progress;
 uniform float u_time;
-
+const float WHITEOUT_END = 3.92;
+const vec4 WHITEOUT = vec4(0.98, 1.0, 1.0, 1.0);
 const float PI = 3.141592653589793;
 const float TAU = 6.283185307179586;
 
@@ -141,6 +140,7 @@ float infallGlints(vec2 fromCenter, float radius, float progress) {
 }
 
 void main() {
+  if (u_progress >= WHITEOUT_END) { gl_FragColor = WHITEOUT; return; }
   vec2 uv = gl_FragCoord.xy / u_resolution.xy;
   vec2 space = uv * 2.0 - 1.0;
   space.x *= u_resolution.x / u_resolution.y;
@@ -363,14 +363,14 @@ void main() {
   }
   float whiteout = 0.0, whiteBloom = 0.0;
   if (rawProgress > 3.38) {
-    whiteout = smoothstep(3.38, 3.92, rawProgress);
+    whiteout = smoothstep(3.38, WHITEOUT_END, rawProgress);
     whiteBloom = exp(-dot(fromCenter, fromCenter) * mix(38.0, 0.7, whiteout)) * whiteout;
   }
   color = mix(color, vec3(0.0), horizon * (1.0 - crossing * 0.92) * (1.0 - plunge));
   color += tunnelColor * (tunnel + streamers * 0.34) * (1.0 - singularity * 0.66) * (1.0 - whiteout * 0.62);
   color = mix(color, vec3(0.0), singularity * 0.58);
   color += vec3(0.9, 1.0, 1.0) * finalPoint * (1.2 + singularity * 0.8);
-  color = mix(color + vec3(0.75, 0.9, 1.0) * whiteBloom, vec3(0.98, 1.0, 1.0), whiteout);
+  color = mix(color + vec3(0.75, 0.9, 1.0) * whiteBloom, WHITEOUT.rgb, whiteout);
 
   float alpha = max(glow, lens);
   alpha = max(alpha, gravityVeil);

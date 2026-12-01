@@ -152,7 +152,6 @@
         sampleWave(frame, state.wave);
         drawWaterFill(context, frame, state.wave);
         context.save();
-        createWaterPath(context, frame, state.wave);
         context.clip();
         tankRenderer.renderSubmerged(context, frame, timestamp);
         context.restore();

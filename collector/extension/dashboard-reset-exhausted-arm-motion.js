@@ -37,7 +37,7 @@
   function keyframePairAtProgress(progress) {
     for (let index = 1; index < KEYFRAMES.length; index += 1) {
       const next = KEYFRAMES[index];
-      if (progress <= next.progress) {
+      if (progress < next.progress) {
         return [KEYFRAMES[index - 1], next];
       }
     }
@@ -46,25 +46,25 @@
     return [finalKeyframe, finalKeyframe];
   }
 
-  function pathAtProgress(progress) {
+  function sampleFrame(progress) {
     const [previous, next] = keyframePairAtProgress(progress);
-    const span = next.progress - previous.progress;
-    if (span <= 0) {
-      return pathForPoints(next.points);
+    if (previous.points === next.points) {
+      return { path: pathForPoints(next.points), holdUntil: next.progress };
     }
 
-    return pathForPoints(
-      interpolatedPoints(
-        previous.points,
-        next.points,
-        (progress - previous.progress) / span,
+    const ratio =
+      (progress - previous.progress) / (next.progress - previous.progress);
+    return {
+      path: pathForPoints(
+        interpolatedPoints(previous.points, next.points, ratio),
       ),
-    );
+      holdUntil: null,
+    };
   }
 
   globalThis.PacePetsResetExhaustedArmMotion = Object.freeze({
     DURATION_MS,
     REST_PATH: pathForPoints(REST_POINTS),
-    pathAtProgress,
+    sampleFrame,
   });
 })();

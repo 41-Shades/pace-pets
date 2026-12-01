@@ -38,7 +38,9 @@
 
     deactivateSyncSunburstPageBackground() {
       this.setSyncMonkEscapeActive?.(false);
-      this.scheduleSyncSunburstPageBackgroundStop();
+      if (this.syncSunburstPageBackgroundScene) {
+        this.scheduleSyncSunburstPageBackgroundStop();
+      }
       return false;
     },
 
@@ -65,9 +67,13 @@
         return this.deactivateSyncSunburstPageBackground();
       }
 
-      this.clearSyncSunburstPageBackgroundStopTimer();
       this.syncSunburstPageBackgroundStartedAtMs ??= window.performance.now();
+      if (document.hidden) {
+        this.stopSyncSunburstPageBackground();
+        return false;
+      }
 
+      this.clearSyncSunburstPageBackgroundStopTimer();
       if (this.syncSunburstPageBackgroundScene) {
         this.activateSyncMonkEscape(enteredSync);
         return true;

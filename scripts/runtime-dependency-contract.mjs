@@ -53,6 +53,7 @@ function commonRuntimeDependencyEdges() {
     dependencyEdge("persisted-text.js", "refresh-status.js"),
     dependencyEdge("persisted-text.js", "history-store.js"),
     dependencyEdge("refresh-status.js", "refresh-control.js"),
+    dependencyEdge("refresh-schedule.js", "refresh-control.js"),
     dependencyEdge("refresh-status.js", "history-store.js"),
     ...[
       "brake-extreme-preview-control.js",
@@ -71,6 +72,7 @@ function commonRuntimeDependencyEdges() {
     dependencyEdge("pace-state-special-data.js", "pace-state-data.js"),
     dependencyEdge("brake-intensity.js", "developer-options.js"),
     dependencyEdge("brake-intensity.js", "preview-control.js"),
+    dependencyEdge("pace-logic.js", "sprint-intensity.js"),
     dependencyEdge("sprint-intensity.js", "developer-options.js"),
     dependencyEdge("sprint-intensity.js", "preview-control.js"),
     dependencyEdge("pace-state-data.js", "developer-options.js"),
@@ -98,7 +100,7 @@ function backgroundOnlyRuntimeDependencyEdges() {
     dependencyEdge("pace-logic.js", "background-transition-refresh.js"),
     dependencyEdge("background-logic.js", "background-badge-presentation.js"),
     dependencyEdge("usage-providers.js", "background-usage-source.js"),
-    ..."history-store.js refresh-control.js usage.js usage-permissions.js background-badge-presentation.js background-usage-source.js"
+    ..."history-store.js refresh-control.js usage.js usage-permissions.js background-transition-refresh.js background-badge-presentation.js background-usage-source.js"
       .split(" ")
       .map((source) => dependencyEdge(source, "background-refresh-runner.js")),
   ]);
@@ -149,7 +151,6 @@ function dashboardFoundationDependencyEdges() {
     dashboardPageEdge("refresh-schedule.js", "status-logic"),
     dashboardPageEdge("usage-permissions.js", "status-controller"),
     dashboardPageEdge("brake-intensity.js", "pace-data"),
-    dashboardPageEdge("sprint-intensity.js", "pace-data"),
     dashboardFileEdge("pace-data", "brake-extreme-canvas-methods"),
     dashboardFileEdge("pace-core", "brake-extreme-canvas-methods"),
     dashboardFileEdge("brake-debris-data", "brake-extreme-canvas-methods"),

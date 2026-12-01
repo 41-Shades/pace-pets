@@ -2,11 +2,6 @@
 
 Scope: whole repo.
 
-## Subagents
-
-- Proactively use up to 10 subagents for independent work that can improve speed or quality.
-- Keep ownership distinct; the root agent integrates and verifies.
-
 - If `.maintainer/agent-notes.md` exists, read it first. It is ignored and may
   contain local maintainer preferences.
 - Pace Pets is a local-only Chrome extension. Keep
@@ -30,6 +25,6 @@ Scope: whole repo.
   shipped version must be marked Latest.
 - Follow `docs/guides/testing.md`. The targeted source-shape command is
   `npm run shape`; full validation is `./scripts/chks`.
-- Treat ignored `docs/plans/` files as temporary working records. After all work is resolved,
-  promote current durable facts to the appropriate guide or reference, repair inbound links, and
-  delete the completed plan; preserve plans that still contain active work or genuine blockers.
+- `docs/plans/` is Git-ignored. Keep plans with open work or genuine blockers. Before deleting
+  a finished plan, move any information that meets the global documentation policy to its
+  tracked guide or reference and repair inbound links.

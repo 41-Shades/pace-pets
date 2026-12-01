@@ -14,9 +14,10 @@ function deferredPromise() {
 }
 
 const usageData = {
-  appendUsageSnapshot: vi.fn(),
+  prepareUsageSnapshot: vi.fn(),
   clearUsageData: vi.fn(),
-  writeRefreshStatus: vi.fn(),
+  readRefreshStatus: vi.fn().mockResolvedValue(null),
+  writeRefreshStatus: vi.fn().mockResolvedValue(),
 };
 const usagePermissions = { hasChatGptHostPermission: vi.fn() };
 const usageSource = { fetchUsageWithProvider: vi.fn() };
@@ -31,16 +32,28 @@ beforeEach(async () => {
     refreshStatus: null,
   });
   usagePermissions.hasChatGptHostPermission.mockResolvedValue(true);
-  chrome.storage.local.get.mockImplementation((_keys, done) => done({}));
-  chrome.storage.local.set.mockImplementation((_items, done) => done());
+  chrome.alarms = { create: vi.fn().mockResolvedValue() };
+  const items = {};
+  chrome.storage.local.get.mockImplementation((_keys, done) =>
+    done({ ...items }),
+  );
+  chrome.storage.local.set.mockImplementation((values, done) => {
+    Object.assign(items, values);
+    done();
+  });
   globalThis.PacePetsBackgroundBadgePresentation = {
     updateEmptyBadge: vi.fn().mockResolvedValue(),
+    applyPaceBadge: vi.fn().mockResolvedValue(),
+    preparePaceBadge: vi.fn(),
   };
   globalThis.CodexUsageHistory = {
     runUsageDataTransaction: (operation) => operation(usageData),
   };
   globalThis.PacePetsUsagePermissions = usagePermissions;
   globalThis.PacePetsBackgroundUsageSource = usageSource;
+  await importExtensionScript(
+    "collector/extension/background-transition-refresh.js",
+  );
   await importExtensionScript(
     "collector/extension/background-refresh-runner.js",
   );
@@ -79,7 +92,7 @@ describe("manual refresh generation during admission", () => {
 
       expect(usageData.clearUsageData).toHaveBeenCalledOnce();
       expect(usageSource.fetchUsageWithProvider).not.toHaveBeenCalled();
-      expect(usageData.appendUsageSnapshot).not.toHaveBeenCalled();
+      expect(usageData.prepareUsageSnapshot).not.toHaveBeenCalled();
       expect(usageData.writeRefreshStatus).not.toHaveBeenCalled();
       expect(refreshRunner.scheduledRefreshActive()).toBe(false);
       expect(refreshRunner.currentRefreshState()).toMatchObject({
@@ -88,4 +101,80 @@ describe("manual refresh generation during admission", () => {
       });
     },
   );
+});
+
+describe("usage polling across triggers", () => {
+  it("uses request starts across worker restarts, concurrent calls, and early alarms", async () => {
+    const start = Date.now();
+    const windows = {
+      weekly: {
+        remainingPercent: 1,
+        windowMinutes: 10080,
+        resetsAt: new Date(start + 300_000).toISOString(),
+      },
+    };
+
+    usageSource.fetchUsageWithProvider.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 1_000);
+      return {
+        subscription: {
+          secondary: {
+            remaining_percent: 1,
+            limit_window_seconds: 604800,
+            reset_at: windows.weekly.resetsAt,
+          },
+        },
+      };
+    });
+    usageData.prepareUsageSnapshot.mockImplementation(async (sample) => ({
+      history: { samples: [sample] },
+      sample,
+      stored: true,
+      checkedAt: new Date().toISOString(),
+    }));
+    globalThis.PacePetsBackgroundBadgePresentation.preparePaceBadge.mockResolvedValue(
+      {
+        windowKey: "weekly",
+        presentedAtMs: start,
+        selection: { needsWrite: false },
+        presentedStateKeysByWindow: {},
+      },
+    );
+    const [state, manual] = await Promise.all([
+      refreshRunner.runScheduledRefresh(),
+      refreshRunner.runManualRefresh(),
+    ]);
+    expect(manual.ok).toBe(true);
+    expect(state.refreshedAt).toBe(new Date(start + 1_000).toISOString());
+    const due = start + 60_000;
+    expect(chrome.alarms.create).toHaveBeenLastCalledWith(
+      "refresh-codex-weekly-usage",
+      { when: due, periodInMinutes: 5 },
+    );
+
+    vi.resetModules();
+    await importExtensionScript(
+      "collector/extension/background-refresh-runner.js",
+    );
+    const restarted = globalThis.PacePetsBackgroundRefreshRunner;
+    vi.setSystemTime(due - 100);
+    await expect(restarted.runManualRefresh()).resolves.toMatchObject({
+      cooldownRemainingMs: 100,
+    });
+    chrome.alarms.create.mockClear();
+    await restarted.runScheduledRefresh();
+    expect(chrome.alarms.create).toHaveBeenCalledWith(
+      "refresh-codex-weekly-usage",
+      { when: due, periodInMinutes: 5 },
+    );
+    expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledOnce();
+
+    vi.setSystemTime(due);
+    await restarted.runScheduledRefresh();
+    expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledTimes(2);
+    expect(chrome.alarms.create).toHaveBeenLastCalledWith(
+      "refresh-codex-weekly-usage",
+      { when: due + 60_000, periodInMinutes: 5 },
+    );
+  });
 });

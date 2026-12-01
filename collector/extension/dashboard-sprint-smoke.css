@@ -35,6 +35,11 @@
   }
 }
 
+.pace-card:has(> .has-pace-icon-effect-sprint-smoke) {
+  height: auto;
+  min-height: var(--dashboard-card-height);
+}
+
 .pace-icon.has-pace-icon-effect-sprint-smoke {
   --sprint-ratio-intensity: 0;
   --sprint-speed-bump-duration: 920ms;
@@ -57,6 +62,10 @@
   --sprint-bounce-step-3: translate3d(1px, -3px, 0) rotate(0.55deg);
   --sprint-bounce-step-4: translate3d(-1px, 0, 0) rotate(-0.25deg);
   --sprint-bounce-step-5: translate3d(0, -2px, 0) rotate(0.4deg);
+
+  margin-block-start: calc(
+    (-22px - var(--sprint-speed-bump-y-lift-peak)) * 0.55
+  );
 }
 
 .pace-icon.has-pace-icon-effect-sprint-smoke[data-sprint-bounce-profile="2"] {

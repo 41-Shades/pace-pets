@@ -22,7 +22,6 @@
   const DASHBOARD_FADE_DURATION_MS = 5200;
   const SPACE_BACKGROUND_REVEAL_AT_MS = 2600;
   const SPACE_BACKGROUND_REVEAL_DURATION_MS = CANVAS_FADE_DURATION_MS;
-  const CANVAS_DONE_AT_MS = SPACE_REVEAL_AT_MS + CANVAS_FADE_DURATION_MS;
   const ANIMATION_TOTAL_DURATION_MS =
     DASHBOARD_REVEAL_AT_MS + DASHBOARD_FADE_DURATION_MS;
   const TOTAL_DURATION_MS = PRE_BANG_HOLD_MS + ANIMATION_TOTAL_DURATION_MS;
@@ -53,6 +52,7 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     return {
       changed,
+      pixelRatio,
       sceneState: changed
         ? FACTORY.createSceneState(width, height, seed)
         : currentState,
@@ -78,6 +78,7 @@
     } = {}) {
       this.animationFrame = null;
       this.canvas = null;
+      this.staticCoverRatio = null;
       this.completionTimer = null;
       this.context = null;
       this.done = null;
@@ -123,14 +124,7 @@
         this.finish(false);
         return this.done;
       }
-      const canvasConfiguration = configureCanvas(
-        this.canvas,
-        this.context,
-        this.sceneState,
-        this.seed,
-      );
-      this.sceneState = canvasConfiguration.sceneState;
-      drawDarkFrame(this.context, this.sceneState);
+      this.handleResize();
       root.addEventListener("resize", this.handleResize);
       this.animationFrame = root.requestAnimationFrame(this.render);
       return this.done;
@@ -172,19 +166,7 @@
       });
     }
 
-    canRenderFrame() {
-      return !this.stopped && Boolean(this.canvas && this.context);
-    }
-
-    prepareFrame(frameTimeMs) {
-      if (this.startedAtMs === null) {
-        this.startedAtMs = frameTimeMs;
-      }
-
-      const totalElapsedMs = Math.min(
-        TOTAL_DURATION_MS,
-        frameTimeMs - this.startedAtMs,
-      );
+    configureCover() {
       const canvasConfiguration = configureCanvas(
         this.canvas,
         this.context,
@@ -193,10 +175,7 @@
       );
       this.sceneState = canvasConfiguration.sceneState;
 
-      return {
-        canvasChanged: canvasConfiguration.changed,
-        elapsedMs: totalElapsedMs - PRE_BANG_HOLD_MS,
-      };
+      return canvasConfiguration;
     }
 
     requestNextFrame() {
@@ -219,43 +198,34 @@
     }
 
     handleResize() {
-      if (!this.canRenderFrame()) {
+      if (this.canvas && this.configureCover().changed) {
+        drawDarkFrame(this.context, this.sceneState);
+      }
+    }
+
+    drawCover(elapsedMs) {
+      if (!this.canvas) {
         return;
       }
-
-      const canvasConfiguration = configureCanvas(
-        this.canvas,
-        this.context,
-        this.sceneState,
-        this.seed,
-      );
-      this.sceneState = canvasConfiguration.sceneState;
-      if (canvasConfiguration.changed) {
-        drawDarkFrame(this.context, this.sceneState);
-      }
-    }
-
-    drawPreBangHold(canvasChanged) {
-      if (canvasChanged) {
-        drawDarkFrame(this.context, this.sceneState);
-      }
-    }
-
-    drawActiveFrame(elapsedMs) {
       const coverOpacity = fadeOutOpacity(
         elapsedMs,
         CANVAS_COVER_FADE_AT_MS,
         CANVAS_COVER_FADE_DURATION_MS,
       );
-      const transitionOpacity = fadeOutOpacity(
-        elapsedMs,
-        SPACE_REVEAL_AT_MS,
-        CANVAS_FADE_DURATION_MS,
-      );
-      if (coverOpacity > 0) {
-        DRAW.drawFrame(this.context, this.sceneState, elapsedMs);
+      if (coverOpacity === 0) {
+        this.removeCover();
+        return;
       }
-      this.webglRenderer?.render(elapsedMs, transitionOpacity);
+      const configuration = this.configureCover();
+      if (
+        configuration.changed ||
+        this.staticCoverRatio !== configuration.pixelRatio
+      ) {
+        DRAW.drawFrame(this.context, this.sceneState, elapsedMs);
+        if (elapsedMs >= DRAW.STATIC_AT_MS) {
+          this.staticCoverRatio = configuration.pixelRatio;
+        }
+      }
 
       if (elapsedMs >= CANVAS_COVER_FADE_AT_MS) {
         this.canvas.style.opacity = String(coverOpacity);
@@ -271,50 +241,62 @@
       }
     }
 
-    handleCompletion(elapsedMs) {
+    scheduleRevealOrCompletion(elapsedMs) {
       if (elapsedMs >= ANIMATION_TOTAL_DURATION_MS) {
         this.finish(true);
-        return true;
-      }
-      if (elapsedMs >= CANVAS_DONE_AT_MS) {
-        this.stopCanvas();
-        this.scheduleCompletion(elapsedMs);
-        return true;
+        return;
       }
 
-      return false;
+      const milestone = this.dashboardRevealed
+        ? ANIMATION_TOTAL_DURATION_MS
+        : DASHBOARD_REVEAL_AT_MS;
+      const deadline = this.startedAtMs + PRE_BANG_HOLD_MS + milestone;
+      this.completionTimer = root.setTimeout(
+        () => {
+          this.completionTimer = null;
+          this.render(root.performance.now());
+        },
+        Math.max(0, deadline - root.performance.now()),
+      );
     }
 
     render(frameTimeMs) {
       this.animationFrame = null;
-      if (!this.canRenderFrame()) {
+      if (this.stopped) {
+        return;
+      }
+      this.startedAtMs ??= frameTimeMs;
+      const elapsedMs = frameTimeMs - this.startedAtMs - PRE_BANG_HOLD_MS;
+      if (elapsedMs >= WEBGL.END_MS) {
+        this.stopCanvas();
+        this.handleRevealMilestones(elapsedMs);
+        this.scheduleRevealOrCompletion(elapsedMs);
         return;
       }
 
-      const { canvasChanged, elapsedMs } = this.prepareFrame(frameTimeMs);
       if (elapsedMs < 0) {
-        this.drawPreBangHold(canvasChanged);
+        this.handleResize();
         this.scheduleBangStart(elapsedMs);
         return;
       }
-
-      this.drawActiveFrame(elapsedMs);
-      this.handleRevealMilestones(elapsedMs);
-      if (!this.handleCompletion(elapsedMs)) {
-        this.requestNextFrame();
-      }
-    }
-
-    scheduleCompletion(elapsedMs) {
-      const remainingMs = Math.max(0, ANIMATION_TOTAL_DURATION_MS - elapsedMs);
-      this.completionTimer = root.setTimeout(
-        () => this.finish(true),
-        remainingMs,
+      this.drawCover(elapsedMs);
+      this.webglRenderer.render(
+        elapsedMs,
+        fadeOutOpacity(elapsedMs, SPACE_REVEAL_AT_MS, CANVAS_FADE_DURATION_MS),
       );
+      this.handleRevealMilestones(elapsedMs);
+      this.requestNextFrame();
     }
 
     stop() {
       this.finish(false);
+    }
+
+    removeCover() {
+      this.canvas?.remove();
+      this.canvas = null;
+      this.context = null;
+      this.sceneState = null;
     }
 
     stopCanvas() {
@@ -322,10 +304,7 @@
         root.cancelAnimationFrame(this.animationFrame);
       }
       this.animationFrame = null;
-      this.canvas?.remove();
-      this.canvas = null;
-      this.context = null;
-      this.sceneState = null;
+      this.removeCover();
       this.webglRenderer?.destroy();
       this.webglRenderer = null;
       this.webglCanvas?.remove();

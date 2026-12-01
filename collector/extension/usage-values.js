@@ -109,6 +109,7 @@
   }
 
   root.CodexUsageValues = Object.freeze({
+    RELATIVE_RESET_PRECISION_MS: MS_PER_MINUTE,
     boundedPercent,
     dateMs,
     elapsedWindowPercentAt,

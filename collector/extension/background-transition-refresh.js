@@ -10,76 +10,39 @@
   }
 
   const MS_PER_MINUTE = 60 * 1000;
-  const TRANSITION_REFRESH_INTERVAL_MS =
-    REFRESH_SCHEDULE.TRANSITION_USAGE_REFRESH_PERIOD_MINUTES * MS_PER_MINUTE;
-  const TRANSITION_USAGE_REMAINING_PERCENT =
-    REFRESH_SCHEDULE.TRANSITION_USAGE_REMAINING_PERCENT;
-  const TRANSITION_TIME_REMAINING_DISPLAY_PERCENT =
-    REFRESH_SCHEDULE.TRANSITION_TIME_REMAINING_DISPLAY_PERCENT;
 
-  function hasResetTiming(windowData) {
-    return (
-      PACE_LOGIC.dateMs(windowData?.resetsAt) !== null &&
-      PACE_LOGIC.windowStartMs(windowData) !== null
-    );
+  function transitionStartsAt(windowData) {
+    const resetMs = PACE_LOGIC.dateMs(windowData?.resetsAt);
+    const startMs = PACE_LOGIC.windowStartMs(windowData);
+    if (resetMs === null || startMs === null) {
+      return Infinity;
+    }
+
+    const remaining = PACE_LOGIC.boundedPercent(windowData.remainingPercent);
+    if (
+      remaining !== null &&
+      remaining <= REFRESH_SCHEDULE.TRANSITION_USAGE_REMAINING_PERCENT
+    ) {
+      return -Infinity;
+    }
+
+    const roundingBoundary =
+      (REFRESH_SCHEDULE.TRANSITION_TIME_REMAINING_DISPLAY_PERCENT + 0.5) / 100;
+    return Math.floor(resetMs - (resetMs - startMs) * roundingBoundary) + 1;
   }
 
-  function usageRemainingIsInTransitionBand(windowData) {
-    const remainingPercent = PACE_LOGIC.boundedPercent(
-      windowData?.remainingPercent,
-    );
-    return (
-      remainingPercent !== null &&
-      remainingPercent <= TRANSITION_USAGE_REMAINING_PERCENT
-    );
-  }
-
-  function timeRemainingIsInTransitionBand(windowData, atMs) {
-    const timeDisplayPercent = PACE_LOGIC.roundedDisplayPercent(
-      PACE_LOGIC.timeRemainingPercentAt(windowData, atMs),
-    );
-    return (
-      timeDisplayPercent !== null &&
-      timeDisplayPercent <= TRANSITION_TIME_REMAINING_DISPLAY_PERCENT
-    );
+  function nextUsageRefreshAt(windows, startedAtMs) {
+    const regular =
+      startedAtMs +
+      REFRESH_SCHEDULE.USAGE_REFRESH_PERIOD_MINUTES * MS_PER_MINUTE;
+    const earliest =
+      startedAtMs + REFRESH_SCHEDULE.MIN_USAGE_REFRESH_INTERVAL_MS;
+    const starts = Object.values(windows || {}).map(transitionStartsAt);
+    return Math.max(earliest, Math.min(regular, ...starts));
   }
 
   function isTransitionWatchWindow(windowData, atMs = Date.now()) {
-    return (
-      hasResetTiming(windowData) &&
-      (usageRemainingIsInTransitionBand(windowData) ||
-        timeRemainingIsInTransitionBand(windowData, atMs) ||
-        PACE_LOGIC.isResetWindowStale(windowData, atMs))
-    );
-  }
-
-  function transitionWatchWindowKeys(windows, atMs = Date.now()) {
-    return Object.entries(windows || {})
-      .filter((entry) => isTransitionWatchWindow(entry[1], atMs))
-      .map((entry) => entry[0]);
-  }
-
-  function transitionRefreshDue(refreshStatus, atMs = Date.now()) {
-    if (refreshStatus?.ok === false) {
-      return false;
-    }
-
-    const refreshedMs = PACE_LOGIC.dateMs(refreshStatus?.refreshedAt);
-    return (
-      refreshedMs === null ||
-      atMs - refreshedMs >= TRANSITION_REFRESH_INTERVAL_MS
-    );
-  }
-
-  function shouldRunTransitionRefresh({
-    atMs = Date.now(),
-    refreshStatus = null,
-    windows = null,
-  } = {}) {
-    return (
-      transitionRefreshDue(refreshStatus, atMs) &&
-      transitionWatchWindowKeys(windows, atMs).length > 0
-    );
+    return atMs >= transitionStartsAt(windowData);
   }
 
   function latestSample(history) {
@@ -94,37 +57,30 @@
     scheduledRefreshActive,
     updatePaceBadgeFromHistory,
   }) {
-    const refreshStatus = await readRefreshStatus().catch(() => null);
-    const effectiveRefreshStatus = refreshStatus || lastRefreshState;
     if (scheduledRefreshActive()) {
-      return Promise.resolve();
+      return;
+    }
+    const refreshStatus = await readRefreshStatus();
+    const effectiveStatus = refreshStatus || lastRefreshState;
+    if (effectiveStatus?.ok === false && effectiveStatus.refreshedAt) {
+      return;
     }
 
     const history = await readHistory();
+    const windows = latestSample(history)?.windows || {};
     if (
-      shouldRunTransitionRefresh({
-        refreshStatus: effectiveRefreshStatus,
-        windows: latestSample(history)?.windows,
-      })
+      Object.values(windows).some((windowData) =>
+        isTransitionWatchWindow(windowData),
+      )
     ) {
       return runScheduledRefresh();
     }
-
-    if (
-      effectiveRefreshStatus?.refreshedAt &&
-      effectiveRefreshStatus.ok === false
-    ) {
-      return Promise.resolve();
-    }
-
     return updatePaceBadgeFromHistory({ refreshStatus });
   }
 
   root.PacePetsBackgroundTransitionRefresh = Object.freeze({
     isTransitionWatchWindow,
     run,
-    shouldRunTransitionRefresh,
-    transitionRefreshDue,
-    transitionWatchWindowKeys,
+    nextUsageRefreshAt,
   });
 })(globalThis);

@@ -23,7 +23,6 @@ function assertDashboardHtml({
   dashboardHtml,
   dashboardTemplateSource = "",
   dashboardDomContract,
-  extensionDocsHtml,
   productMetadata,
   themeAssets,
 }) {
@@ -37,10 +36,6 @@ function assertDashboardHtml({
         `<p id="usage-description">${productMetadata.DASHBOARD_DESCRIPTION}</p>`,
       ),
     "Dashboard static product metadata must match product-metadata.js.",
-  );
-  assert(
-    !/"windowMinutes"\s*:\s*(?:10080|300)/.test(extensionDocsHtml),
-    "Extension setup docs must not duplicate generated storage schema examples.",
   );
   assert(
     !/>\s*Unknown\s*<\/span>/i.test(dashboardHtml),

@@ -119,11 +119,11 @@ describe("PacePetsDashboardChartData live endpoint", () => {
   });
 });
 
-describe("PacePetsDashboardChart live endpoint refresh", () => {
-  let chartInstances;
+function installChartHarness() {
+  const chartInstances = [];
 
   beforeEach(() => {
-    chartInstances = [];
+    chartInstances.length = 0;
     globalThis.document = { documentElement: {} };
     globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
     globalThis.Chart = class FakeChart {
@@ -146,7 +146,11 @@ describe("PacePetsDashboardChart live endpoint refresh", () => {
     globalThis.document = originalDocument;
     globalThis.getComputedStyle = originalGetComputedStyle;
   });
+  return chartInstances;
+}
 
+describe("PacePetsDashboardChart live endpoint refresh", () => {
+  const chartInstances = installChartHarness();
   it("replaces one live point in place and leaves previews authoritative", () => {
     const elements = chartElements();
     const renderer = globalThis.PacePetsDashboardChart.createRenderer({
@@ -224,5 +228,58 @@ describe("PacePetsDashboardChart live endpoint refresh", () => {
         summaryWindowKey: "weekly",
       }),
     ).toBe(false);
+  });
+});
+
+describe("PacePetsDashboardChart window boundaries", () => {
+  const chartInstances = installChartHarness();
+  it("plots the matching opening reading and live point before the rounded start", () => {
+    const opened = "2026-05-25T12:00:45.000Z";
+    vi.setSystemTime(new Date(opened));
+    const summaryWindow = globalThis.CodexWeeklyUsage.normalizeWhamUsage({
+      subscription: {
+        primary: {
+          remaining_percent: 100,
+          reset_after_seconds: 17999,
+          limit_window_seconds: 18000,
+        },
+      },
+    }).windows.fiveHour;
+    const sample = (collectedAt, reading) => ({
+      collectedAt,
+      windows: { fiveHour: reading },
+    });
+    const history = {
+      samples: [
+        sample("2026-05-25T12:00:00Z", summaryWindow),
+        sample("2026-05-25T12:00:40Z", {
+          ...summaryWindow,
+          resetsAt: "2026-05-25T12:01:00Z",
+        }),
+        sample(opened, summaryWindow),
+      ],
+    };
+    const renderer = globalThis.PacePetsDashboardChart.createRenderer({
+      ...chartElements(),
+      windowSpecs: { fiveHour: { chartSampleLabel: "5-hour" } },
+    });
+    const atMs = Date.parse("2026-05-25T12:00:55Z");
+    renderer.renderHistory({
+      atMs,
+      hasResetTiming: true,
+      history,
+      summaryWindow,
+      summaryWindowKey: "fiveHour",
+    });
+    const [chart] = chartInstances;
+    expect(chart.data.datasets[0].data.map((point) => point.x)).toEqual([
+      Date.parse(opened),
+      atMs,
+    ]);
+    expect(chart.data.datasets[0].data[1].live).toBe(true);
+    expect(chart.options.scales.x).toMatchObject({
+      min: Date.parse(opened),
+      max: Date.parse(summaryWindow.resetsAt),
+    });
   });
 });

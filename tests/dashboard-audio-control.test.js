@@ -67,12 +67,8 @@ function audioManager(
       notify();
       return preference;
     }),
-    setEnabled: vi.fn(async (enabled) => {
+    setEnabled: vi.fn(async (enabled, nextVolume = currentVolume) => {
       currentStatus = enabled ? enabledStatus : "muted";
-      notify();
-      return { error: null, ok: true, status: currentStatus };
-    }),
-    setVolume: vi.fn(async (nextVolume) => {
       currentVolume = nextVolume;
       notify();
       return { error: null, ok: true, status: currentStatus };
@@ -265,7 +261,7 @@ describe("PacePetsDashboardAudioControl toggles", () => {
     });
 
     await expect(control.toggleAudio()).resolves.toBe("ready");
-    expect(manager.setEnabled).toHaveBeenCalledWith(true);
+    expect(manager.setEnabled).toHaveBeenCalledWith(true, 0.6);
     expect(button.dataset.audioStatus).toBe("ready");
     expect(button.attribute("aria-label")).toBe("Mute");
 
@@ -313,8 +309,7 @@ describe("PacePetsDashboardAudioControl volume", () => {
 
     await expect(control.setVolumePercent(35)).resolves.toBe("ready");
 
-    expect(manager.setVolume).toHaveBeenCalledWith(0.35);
-    expect(manager.setEnabled).not.toHaveBeenCalled();
+    expect(manager.setEnabled).toHaveBeenCalledWith(true, 0.35);
     expect(volumeSlider.value).toBe("35");
     expect(volumeSlider.attribute("aria-valuetext")).toBe("35%");
   });
@@ -330,12 +325,11 @@ describe("PacePetsDashboardAudioControl volume", () => {
     });
 
     await expect(control.setVolumePercent(0)).resolves.toBe("muted");
-    expect(manager.setVolume).not.toHaveBeenCalled();
     expect(manager.setEnabled).toHaveBeenCalledWith(false);
     expect(volumeSlider.value).toBe("0");
 
     await expect(control.toggleAudio()).resolves.toBe("ready");
-    expect(manager.setEnabled).toHaveBeenLastCalledWith(true);
+    expect(manager.setEnabled).toHaveBeenLastCalledWith(true, 0.6);
     expect(volumeSlider.value).toBe("60");
     expect(button.attribute("aria-label")).toBe("Mute");
   });
@@ -350,8 +344,8 @@ describe("PacePetsDashboardAudioControl volume", () => {
 
     await expect(control.setVolumePercent(45)).resolves.toBe("ready");
 
-    expect(manager.setVolume).toHaveBeenCalledWith(0.45);
-    expect(manager.setEnabled).toHaveBeenCalledWith(true);
+    expect(manager.setEnabled).toHaveBeenCalledOnce();
+    expect(manager.setEnabled).toHaveBeenCalledWith(true, 0.45);
     expect(volumeSlider.value).toBe("45");
   });
 });

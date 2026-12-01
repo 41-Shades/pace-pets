@@ -130,15 +130,6 @@
       return this.preference;
     }
 
-    async storeCurrentPreference() {
-      return this.preferences.storeAudioPreference(this.preference);
-    }
-
-    async storePreference(preference) {
-      this.setPreference(preference);
-      return this.storeCurrentPreference();
-    }
-
     addStatusChangeListener(listener) {
       this.statusListeners.add(listener);
       return () => this.statusListeners.delete(listener);
@@ -151,23 +142,17 @@
       }
     }
 
-    async setEnabled(enabled) {
+    async setEnabled(enabled, volume = this.preference.volume) {
       const preference = this.setPreference({
-        ...this.preference,
         enabled: enabled === true,
+        volume,
       });
-      if (!preference.enabled) {
-        const result = await this.storeCurrentPreference();
-        return Object.freeze({ ...result, status: this.status() });
-      }
-
-      await this.resume();
-      const result = await this.storeCurrentPreference();
-      return Object.freeze({ ...result, status: this.status() });
-    }
-
-    async setVolume(volume) {
-      const result = await this.storePreference({ ...this.preference, volume });
+      const playback =
+        this.status() === STATUS_NEEDS_GESTURE ? this.resume() : null;
+      const [result] = await Promise.all([
+        this.preferences.storeAudioPreference(preference),
+        playback,
+      ]);
       return Object.freeze({ ...result, status: this.status() });
     }
 

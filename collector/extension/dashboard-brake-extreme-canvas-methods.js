@@ -152,12 +152,10 @@
       particle.y +
       particle.vy * seconds +
       0.5 * particle.gravity * seconds ** 2;
-    if (
-      x < -80 ||
-      x > bounds.width + 80 ||
-      y < -100 ||
-      y > bounds.height + 100
-    ) {
+    if (y > bounds.height + 100) {
+      return particle.vy + particle.gravity * seconds < 0;
+    }
+    if (x < -80 || x > bounds.width + 80 || y < -100) {
       return true;
     }
 

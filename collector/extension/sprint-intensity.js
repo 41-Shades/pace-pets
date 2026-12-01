@@ -1,51 +1,56 @@
 (() => {
   "use strict";
 
-  const RATIO_RANGE = Object.freeze([1.55, 7]);
-  const PREVIEW_RATIOS = Object.freeze([1.55, 2, 3, 4, 5, 6, 7]);
+  const BASE_PEAK_RATIO = 7;
+  const CAP_RATIO = PacePetsLogic.PACE_RATIO_DISPLAY_MAX;
+  const MOTION_RATIOS = [1.55, BASE_PEAK_RATIO, 25, CAP_RATIO];
+  const BOUNCE_DURATION_SCALES = [1, 0.5, 285 / 640, 250 / 640];
+  const SMOKE_DRIFT_X_SCALES = [1, 2.2, 2.8, 3.5];
+  const SPEED_BUMP_LIFT_SCALES = [1, 2.7, 3.15, 3.6];
+  const MIN_BUMP_DELAYS_MS = [8000, 2400, 2000, 1600];
+  const MAX_BUMP_DELAYS_MS = [12000, 4600, 3800, 3000];
+  const PREVIEW_RATIOS = Object.freeze([
+    MOTION_RATIOS[0],
+    2,
+    3,
+    4,
+    5,
+    6,
+    ...MOTION_RATIOS.slice(1),
+  ]);
 
-  function boundedIntensity(value) {
-    const numericValue = Number(value);
-    return Number.isFinite(numericValue)
-      ? Math.max(0, Math.min(1, numericValue))
-      : null;
-  }
-
-  function ratioForIntensity(value) {
-    const intensity = boundedIntensity(value);
-    if (intensity === null) {
-      return null;
-    }
-
-    const [floorRatio, capRatio] = RATIO_RANGE;
-    return floorRatio + (capRatio - floorRatio) * intensity;
-  }
-
-  function intensityForRatio(paceRatio) {
+  function motionForRatio(paceRatio) {
     const numericRatio = Number(paceRatio);
-    if (!Number.isFinite(numericRatio)) {
-      return 0;
-    }
-
-    const [floorRatio, capRatio] = RATIO_RANGE;
-    if (capRatio <= floorRatio) {
-      return 0;
-    }
-
-    return Math.max(
-      0,
-      Math.min(1, (numericRatio - floorRatio) / (capRatio - floorRatio)),
+    const ratio = Number.isFinite(numericRatio)
+      ? Math.max(MOTION_RATIOS[0], Math.min(CAP_RATIO, numericRatio))
+      : MOTION_RATIOS[0];
+    const end = MOTION_RATIOS.findIndex(
+      (stop, index) => index > 0 && ratio <= stop,
     );
-  }
+    const startRatio = MOTION_RATIOS[end - 1];
+    const endRatio = MOTION_RATIOS[end];
+    const progress =
+      end === 1
+        ? (ratio - startRatio) / (endRatio - startRatio)
+        : Math.log(ratio / startRatio) / Math.log(endRatio / startRatio);
+    const blend = (values) =>
+      values[end - 1] + (values[end] - values[end - 1]) * progress;
 
-  function ratioString(value) {
-    return Number(value).toFixed(2);
+    return {
+      baseIntensity: end === 1 ? progress : 1,
+      bounceDurationScale: blend(BOUNCE_DURATION_SCALES),
+      smokeDriftXScale: blend(SMOKE_DRIFT_X_SCALES),
+      speedBumpLiftScale: blend(SPEED_BUMP_LIFT_SCALES),
+      speedBumpDelayRangeMs: [
+        Math.round(blend(MIN_BUMP_DELAYS_MS)),
+        Math.round(blend(MAX_BUMP_DELAYS_MS)),
+      ],
+    };
   }
 
   function previewOption(ratio) {
-    const formattedRatio = ratioString(ratio);
+    const formattedRatio = ratio.toFixed(2);
     return Object.freeze({
-      intensity: intensityForRatio(ratio),
       label: `Pace ${formattedRatio}`,
       ratio,
       status: `Sprint faster intensity preview selected: ${formattedRatio}.`,
@@ -78,12 +83,10 @@
     PREVIEW_OPTIONS_BY_VALUE,
     PREVIEW_VALUES,
     PREVIEW_RATIOS,
-    RATIO_RANGE,
-    boundedIntensity,
-    intensityForRatio,
+    BASE_PEAK_RATIO,
+    motionForRatio,
     normalizePreviewValue,
     previewOptionForValue,
     previewRatioForValue,
-    ratioForIntensity,
   });
 })();

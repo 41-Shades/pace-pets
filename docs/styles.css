@@ -143,11 +143,7 @@ li {
 }
 
 .doc-list li {
-  align-items: baseline;
   border-bottom: 1px solid var(--line);
-  display: grid;
-  gap: 8px 18px;
-  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
   margin: 0;
   padding: 10px 0;
 }
@@ -158,11 +154,6 @@ li {
 
 nav a:hover {
   border-color: var(--accent);
-}
-
-.doc-list span {
-  color: var(--muted);
-  font-size: 0.95rem;
 }
 
 .compact-list li {
@@ -216,9 +207,5 @@ th {
 @media (width <= 640px) {
   main {
     padding: 28px 16px 48px;
-  }
-
-  .doc-list li {
-    grid-template-columns: 1fr;
   }
 }

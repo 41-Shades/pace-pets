@@ -127,59 +127,60 @@
     return active ** profile.exponent;
   }
 
-  function transformScalePoint(rect, profile, amount, point, result) {
-    const { axis, perp, progressLength } = profile.geometry;
+  function preparePoint(rect, profile, point) {
+    const geometry = profile.geometry;
+    const axis = geometry.sourceAxis || geometry.axis;
+    const perp = geometry.sourcePerp || geometry.perp;
     const rootX = rect.x + ROOT.x * rect.size;
     const rootY = rect.y + ROOT.y * rect.size;
     const dx = point.x - rootX;
     const dy = point.y - rootY;
     const along = dx * axis.x + dy * axis.y;
     const across = dx * perp.x + dy * perp.y;
-    const progress = clamp(along / (progressLength * rect.size));
-    const strength = strengthForProgress(progress, profile) * amount;
-    const stretchedAlong = along * (1 + profile.axisScale * strength);
-    const stretchedAcross = across * (1 + profile.perpScale * strength);
-    result.x = rootX + axis.x * stretchedAlong + perp.x * stretchedAcross;
-    result.y = rootY + axis.y * stretchedAlong + perp.y * stretchedAcross;
-    return result;
-  }
+    const length = geometry.sourceLength || geometry.progressLength;
+    const progress = clamp(along / (length * rect.size));
+    const weight = strengthForProgress(progress, profile);
+    if (geometry.mode !== "attached") {
+      return { rootX, rootY, along, across, weight };
+    }
 
-  function transformAttachedPoint(rect, profile, amount, point, result) {
-    const geometry = profile.geometry;
-    const rootX = rect.x + ROOT.x * rect.size;
-    const rootY = rect.y + ROOT.y * rect.size;
-    const dx = point.x - rootX;
-    const dy = point.y - rootY;
-    const along = dx * geometry.sourceAxis.x + dy * geometry.sourceAxis.y;
-    const across = dx * geometry.sourcePerp.x + dy * geometry.sourcePerp.y;
-    const progress = clamp(along / (geometry.sourceLength * rect.size));
-    const strength = strengthForProgress(progress, profile) * amount;
     const targetAlong = along * (geometry.targetLength / geometry.sourceLength);
     const targetAcross = across * (1 + geometry.coneWidthGrowth * progress);
-    const targetX =
-      rootX +
-      geometry.targetAxis.x * targetAlong +
-      geometry.targetPerp.x * targetAcross;
-    const targetY =
-      rootY +
-      geometry.targetAxis.y * targetAlong +
-      geometry.targetPerp.y * targetAcross;
-    result.x = interpolate(point.x, targetX, strength);
-    result.y = interpolate(point.y, targetY, strength);
-    return result;
+    return {
+      x: point.x,
+      y: point.y,
+      targetX:
+        rootX +
+        geometry.targetAxis.x * targetAlong +
+        geometry.targetPerp.x * targetAcross,
+      targetY:
+        rootY +
+        geometry.targetAxis.y * targetAlong +
+        geometry.targetPerp.y * targetAcross,
+      weight,
+    };
   }
 
-  function transformPoint(rect, profile, amount, point, result = {}) {
+  function transformPreparedPoint(profile, amount, point, result) {
+    const strength = point.weight * amount;
     if (profile.geometry.mode === "attached") {
-      return transformAttachedPoint(rect, profile, amount, point, result);
+      result.x = interpolate(point.x, point.targetX, strength);
+      result.y = interpolate(point.y, point.targetY, strength);
+    } else {
+      const { axis, perp } = profile.geometry;
+      const along = point.along * (1 + profile.axisScale * strength);
+      const across = point.across * (1 + profile.perpScale * strength);
+      result.x = point.rootX + axis.x * along + perp.x * across;
+      result.y = point.rootY + axis.y * along + perp.y * across;
     }
-    return transformScalePoint(rect, profile, amount, point, result);
+    return result;
   }
 
   function transformImagePoint(profile, amount, point, result = {}) {
     result.x = IMAGE_RECT.x + point.x * IMAGE_RECT.size;
     result.y = IMAGE_RECT.y + point.y * IMAGE_RECT.size;
-    return transformPoint(IMAGE_RECT, profile, amount, result, result);
+    const prepared = preparePoint(IMAGE_RECT, profile, result);
+    return transformPreparedPoint(profile, amount, prepared, result);
   }
 
   function includePoint(bounds, point) {
@@ -213,16 +214,19 @@
     const point = { x: 0, y: 0 };
     const transformed = { x: 0, y: 0 };
     for (const profile of PROFILES) {
-      for (const amount of [0, 1]) {
-        for (let row = 0; row <= MESH_ROWS; row += 1) {
-          for (let column = 0; column <= MESH_COLUMNS; column += 1) {
-            point.x = IMAGE_RECT.x + (column / MESH_COLUMNS) * IMAGE_RECT.size;
-            point.y = IMAGE_RECT.y + (row / MESH_ROWS) * IMAGE_RECT.size;
-            includePoint(
-              bounds,
-              transformPoint(IMAGE_RECT, profile, amount, point, transformed),
-            );
-          }
+      for (let row = 0; row <= MESH_ROWS; row += 1) {
+        for (let column = 0; column <= MESH_COLUMNS; column += 1) {
+          point.x = IMAGE_RECT.x + (column / MESH_COLUMNS) * IMAGE_RECT.size;
+          point.y = IMAGE_RECT.y + (row / MESH_ROWS) * IMAGE_RECT.size;
+          const prepared = preparePoint(IMAGE_RECT, profile, point);
+          includePoint(
+            bounds,
+            transformPreparedPoint(profile, 0, prepared, transformed),
+          );
+          includePoint(
+            bounds,
+            transformPreparedPoint(profile, 1, prepared, transformed),
+          );
         }
       }
     }
@@ -246,6 +250,7 @@
     boundsForPoint,
     pulseAmount,
     transformImagePoint,
-    transformPoint,
+    preparePoint,
+    transformPreparedPoint,
   });
 })(globalThis);

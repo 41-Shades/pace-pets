@@ -78,6 +78,8 @@ describe("PacePetsDeveloperOptions storage", () => {
       "5.00",
       "6.00",
       "7.00",
+      "25.00",
+      "100.00",
     ]);
   });
 });

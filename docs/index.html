@@ -11,91 +11,48 @@
       <header>
         <h1>Pace Pets Docs</h1>
         <p class="summary">
-          Setup and reference for the Chrome extension dashboard that stores
-          sanitized Codex usage history in browser-local extension storage.
+          Setup and reference for the local-only Codex usage extension.
         </p>
       </header>
 
       <section id="documents">
         <h2>Documents</h2>
-        <h3>Setup</h3>
+        <h3 id="quick-start">Setup</h3>
         <ul class="doc-list">
-          <li>
-            <a href="./extension.html">Extension Setup</a>
-            <span
-              >Chrome Web Store and unpacked extension install steps, refresh
-              behavior, and stored-data boundaries.</span
-            >
-          </li>
-          <li>
-            <a href="../README.md">Project README</a>
-            <span>Markdown README for the extension-first project.</span>
-          </li>
-          <li>
-            <a href="../collector/extension/README.md">Extension README</a>
-            <span>Markdown README colocated with the extension source.</span>
-          </li>
+          <li><a href="./extension.html">Extension Setup</a></li>
+          <li><a href="../README.md">Project README</a></li>
         </ul>
 
         <h3>Guides</h3>
         <ul class="doc-list">
-          <li>
-            <a href="./guides/local-extension-distribution.md"
-              >Local Extension Distribution</a
-            >
-            <span>Local runtime, distribution paths, and data boundaries.</span>
-          </li>
-          <li>
-            <a href="./guides/custom-icons.md">Custom Icons</a>
-            <span>Replaceable artwork paths and state mapping.</span>
-          </li>
-          <li>
-            <a href="./guides/testing.md">Testing Guide</a>
-            <span>Development check layers and fixture rules.</span>
-          </li>
+          <li><a href="./guides/custom-icons.md">Custom Icons</a></li>
+          <li><a href="./guides/testing.md">Testing Guide</a></li>
         </ul>
 
         <h3>Reference</h3>
         <ul class="doc-list">
           <li>
             <a href="./reference/user-experience-map.md">User Experience Map</a>
-            <span>Tiered map of primary, secondary, and other user paths.</span>
           </li>
           <li>
             <a href="./reference/extension-architecture.md"
               >Extension Architecture</a
             >
-            <span>Runtime pieces, collection flow, and validation layers.</span>
           </li>
-          <li>
-            <a href="./reference/storage-schema.md">Storage Schema</a>
-            <span>Generated storage contract and local preference fields.</span>
-          </li>
+          <li><a href="./reference/storage-schema.md">Storage Schema</a></li>
           <li>
             <a href="./reference/pace-state-presentation.md"
               >Pace State Presentation</a
-            >
-            <span
-              >Ratio thresholds, controlled states, previews, and chart
-              caps.</span
             >
           </li>
           <li>
             <a href="./reference/push-harder-fish-tank.md"
               >Push Harder Fish Tank</a
             >
-            <span
-              >Fish-tank water-layer ownership, staging, assets, and orientation
-              notes.</span
-            >
           </li>
           <li>
             <a href="./reference/singularity-transition.md"
               >Singularity Transition</a
-            >
-            <span
-              >Space entry, WebGL black-hole approach, live chrome collapse, and
-              lifecycle.</span
             >
           </li>
         </ul>
@@ -106,106 +63,17 @@
             <a href="./operations/chrome-web-store-listing.md"
               >Chrome Web Store Listing Copy</a
             >
-            <span
-              >Preferred store-facing copy, privacy posture, and affiliation
-              language.</span
-            >
           </li>
           <li>
             <a href="./operations/release-packaging.md">Release Packaging</a>
-            <span
-              >Extension zip contents, metadata, and release guardrails.</span
-            >
           </li>
         </ul>
 
         <h3>Policy</h3>
         <ul class="doc-list">
-          <li>
-            <a href="../PRIVACY.md">Privacy</a>
-            <span>Local data boundaries and no-backend privacy posture.</span>
-          </li>
-          <li>
-            <a href="../SECURITY.md">Security</a>
-            <span
-              >Sensitive reporting guidance and supported security
-              surface.</span
-            >
-          </li>
-          <li>
-            <a href="../LICENSE">License</a>
-            <span>MIT license for the source distribution.</span>
-          </li>
-        </ul>
-      </section>
-
-      <section id="quick-start">
-        <h2>Quick Start</h2>
-        <ol>
-          <li>
-            Install
-            <a
-              href="https://chromewebstore.google.com/detail/pace-pets/dgemeohjkjclceamjacmfneodafbcbdk"
-              >Pace Pets from the Chrome Web Store</a
-            >.
-          </li>
-          <li>Click the Pace Pets toolbar icon.</li>
-          <li>
-            For source installs, load <code>collector/extension</code> as an
-            unpacked extension from <code>chrome://extensions</code>.
-          </li>
-        </ol>
-      </section>
-
-      <section id="extension">
-        <h2>Chrome Extension</h2>
-        <p>
-          The extension uses the existing signed-in ChatGPT browser session,
-          normalizes supported usage windows, and stores only safe history
-          fields in <code>chrome.storage.local</code>. The extension page is the
-          product UI.
-        </p>
-        <p>
-          Public listing:
-          <a
-            href="https://chromewebstore.google.com/detail/pace-pets/dgemeohjkjclceamjacmfneodafbcbdk"
-            >Pace Pets on the Chrome Web Store</a
-          >.
-        </p>
-      </section>
-
-      <section id="dashboard">
-        <h2>Dashboard Behavior</h2>
-        <p>
-          The dashboard shows the reset windows reported by the signed-in
-          account's latest successful usage check, along with current pace,
-          remaining usage/time percentages, reset timing, a local Chart.js pace
-          chart, and the current pace presentation. No local web server is
-          required.
-        </p>
-      </section>
-
-      <section id="paths">
-        <h2>Important Paths</h2>
-        <ul>
-          <li><code>collector/extension</code>: unpacked Chrome extension.</li>
-          <li>
-            <code>collector/extension/dashboard.html</code>: extension dashboard
-            page opened from the toolbar action.
-          </li>
-          <li>
-            <code>collector/extension/history-store.js</code>: bounded
-            extension-local history store.
-          </li>
-          <li>
-            <code>collector/extension/vendor/chart.umd.min.js</code>: vendored
-            Chart.js runtime asset.
-          </li>
-          <li>
-            <code>scripts/package-extension.mjs</code>: release zip, metadata,
-            and checksum generator for the packaged extension.
-          </li>
-          <li><code>data/usage.sample.json</code>: safe sample fixture.</li>
+          <li><a href="../PRIVACY.md">Privacy</a></li>
+          <li><a href="../SECURITY.md">Security</a></li>
+          <li><a href="../LICENSE">License</a></li>
         </ul>
       </section>
     </main>

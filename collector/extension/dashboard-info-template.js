@@ -110,6 +110,7 @@
         metaLinks(documentRef),
         clearDataButton(documentRef),
       ]),
+      element(documentRef, "p", { id: "clear-data-error", role: "alert" }),
     ]);
   }
 

@@ -15,6 +15,7 @@
     chartInspectionValues: "#chart-inspection-values",
     chartState: "#chart-state",
     clearDataButton: "#clear-data-button",
+    clearDataError: "#clear-data-error",
     collectionPulse: "#collection-pulse",
     collectionStatus: "#collection-status",
     collectionStatusLabel: "#collection-status-label",

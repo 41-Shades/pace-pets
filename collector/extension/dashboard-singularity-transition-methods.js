@@ -143,8 +143,12 @@
       ...options,
       onCanvasCoverEnd: (details) =>
         restoreBigBangPageBackground(controller, details),
-      onCanvasCoverStart: () =>
-        controller.stopPerfectZeroPageBackgroundScene?.(),
+      onCanvasCoverStart: () => {
+        controller.stopPerfectZeroPageBackgroundScene?.();
+        controller.perfectZeroEclipseIconController?.()?.setCovered(true);
+      },
+      onDashboardVisible: () =>
+        controller.perfectZeroEclipseIcon?.setCovered(false),
     };
   }
 
@@ -221,7 +225,9 @@
     }
 
     if (hasOtherTransitionInFlight(controller, definition)) {
-      transition.pending = false;
+      transition.pending =
+        definition === TRANSITION_DEFINITIONS.bigBang &&
+        motionPreferenceEnabled();
       syncLegacyTransitionState(controller, definition, transition);
       return;
     }
@@ -242,10 +248,8 @@
     if (
       !transition.pending ||
       transition.inFlight ||
-      !isTransitionState(
-        definition,
-        controller.paceStateForClassName(controller.currentPaceLevel()),
-      )
+      hasOtherTransitionInFlight(controller, definition) ||
+      !isTransitionState(definition, currentPaceState(controller))
     ) {
       return;
     }
@@ -272,30 +276,33 @@
     transition.pending = false;
 
     const rendererOptions = transitionRendererOptions(controller, definition);
-    const scene = definition.renderer.create(rendererOptions);
-    const audioAllowed = startupAudioAllowed(controller, transition);
-    transition.scene = scene;
-    transition.audio = audioAllowed
-      ? playTransitionAudio(controller, definition, rendererOptions)
-      : null;
-    syncLegacyTransitionState(controller, definition, transition);
-    let completed;
+    let completed = false;
     try {
-      completed = await scene.play();
-    } catch (error) {
-      if (transition.runId === runId) {
-        stopTransitionAudio(transition);
+      transition.scene = definition.renderer.create(rendererOptions);
+      if (startupAudioAllowed(controller, transition)) {
+        transition.audio = playTransitionAudio(
+          controller,
+          definition,
+          rendererOptions,
+        );
       }
-      throw error;
-    }
-
-    if (transition.runId === runId) {
-      if (completed === false) {
-        stopTransitionAudio(transition);
-      }
-      transition.scene = null;
-      transition.inFlight = false;
       syncLegacyTransitionState(controller, definition, transition);
+      completed = await transition.scene.play();
+    } finally {
+      if (transition.runId === runId) {
+        if (completed === false) {
+          stopTransitionAudio(transition);
+        }
+        transition.scene = null;
+        transition.inFlight = false;
+        syncLegacyTransitionState(controller, definition, transition);
+        if (
+          definition === TRANSITION_DEFINITIONS.singularity &&
+          motionPreferenceEnabled()
+        ) {
+          playPendingTransition(controller, TRANSITION_DEFINITIONS.bigBang);
+        }
+      }
     }
   }
 
@@ -348,6 +355,9 @@
     },
 
     settleHiddenSpecialTransitions() {
+      if (transitionState(this, TRANSITION_DEFINITIONS.singularity).inFlight) {
+        stopTransition(this, TRANSITION_DEFINITIONS.bigBang, { fadeOutMs: 0 });
+      }
       for (const definition of Object.values(TRANSITION_DEFINITIONS)) {
         const state = transitionState(this, definition);
         if (state.inFlight || state.scene || state.audio) {
@@ -374,10 +384,6 @@
       }
     },
 
-    stopSingularityTransition() {
-      stopTransition(this, TRANSITION_DEFINITIONS.singularity);
-    },
-
     updateSingularityTransitionState(previousState, state) {
       updateTransitionState(
         this,
@@ -385,10 +391,6 @@
         previousState,
         state,
       );
-    },
-
-    playPendingSingularityTransition() {
-      playPendingTransition(this, TRANSITION_DEFINITIONS.singularity);
     },
 
     playSingularityTransition() {

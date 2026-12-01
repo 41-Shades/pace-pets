@@ -99,6 +99,69 @@ function createSceneLifecycleHarness({ startComplete = true } = {}) {
   return { anchor, callbacks, canvas, classList, context, core, scene, webgl };
 }
 
+describe("Dashboard background visibility", () => {
+  it("defers hidden page backgrounds and resumes Sync from the original entry time", () => {
+    const createSunburst = vi.fn(() => ({ stop: vi.fn() }));
+    const createSpace = vi.fn(() => ({ stop: vi.fn() }));
+    const classList = { add: vi.fn(), remove: vi.fn(), toggle: vi.fn() };
+    const document = { body: { classList }, hidden: true };
+    const now = vi.fn(() => 1000);
+    class Controller {}
+    loadScripts(
+      [
+        "dashboard-sync-sunburst-methods.js",
+        "dashboard-perfect-zero-page-background-methods.js",
+      ],
+      {
+        PacePetsDashboardPaceController: Controller,
+        PacePetsDashboardSyncSunburst: { create: createSunburst },
+        PacePetsDashboardEclipseIcon: {},
+        PacePetsPerfectZeroSpace: {
+          create: createSpace,
+          profiles: { fullBleed: {} },
+        },
+        document,
+        window: { clearTimeout: vi.fn(), performance: { now } },
+      },
+    );
+    const controller = new Controller();
+    controller.elements = {
+      shell: {},
+      paceIcon: {},
+      perfectZeroPageBackground: {
+        classList,
+        style: { removeProperty: vi.fn() },
+      },
+    };
+    expect(controller.setPerfectZeroPageBackgroundActive(true)).toBe(false);
+    expect(
+      controller.setSyncSunburstPageBackgroundActive(true, {
+        enteredSync: true,
+      }),
+    ).toBe(false);
+    expect(createSpace).not.toHaveBeenCalled();
+    expect(createSunburst).not.toHaveBeenCalled();
+    document.hidden = false;
+    now.mockReturnValue(31_000);
+    controller.motionPreferenceEnabled = () => false;
+    expect(controller.setSyncSunburstPageBackgroundActive(true)).toBe(false);
+    expect(controller.setPerfectZeroPageBackgroundActive(true)).toBe(false);
+    controller.motionPreferenceEnabled = () => true;
+    expect(controller.setSyncSunburstPageBackgroundActive(true)).toBe(true);
+    expect(createSunburst).toHaveBeenCalledExactlyOnceWith(
+      controller.elements.paceIcon,
+      { startedAtMs: 1000 },
+    );
+    controller.stopSyncSunburstPageBackground();
+    expect(
+      controller.setPerfectZeroPageBackgroundActive(true, {
+        featuredIconPlanet: false,
+      }),
+    ).toBe(true);
+    expect(createSpace).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Perfect Sync scene presentation lifecycle", () => {
   it("reanchors retained layers on resize and scroll without restarting the rise", () => {
     const { anchor, context, core, scene, webgl } = createSceneLifecycleHarness(

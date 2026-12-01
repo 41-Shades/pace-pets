@@ -56,11 +56,9 @@ function createController({
       statusSummaryText: (text, detail) => `${text}: ${detail}`,
     },
     PacePetsRefreshControl: {
-      MANUAL_REFRESH_COOLDOWN_MS: 1000,
       cooldownRemainingMs: () => 0,
       manualRefreshResponseFailed: () => false,
       refreshNowMessage: () => ({ type: "refresh" }),
-      responseCooldownUntilMs: () => null,
     },
     PacePetsUsagePermissions: {
       ensureChatGptHostPermission: () => Promise.resolve(true),

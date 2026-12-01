@@ -154,12 +154,9 @@
       }
 
       const enabled = motion === "on";
-      const label = enabled
-        ? "Turn motion effects off"
-        : "Turn motion effects on";
+      const label = enabled ? "Pause animations" : "Resume animations";
       motionToggles.forEach((toggle) => {
         toggle.setAttribute("aria-pressed", String(enabled));
-        toggle.setAttribute("aria-label", label);
         this.appTooltips.setText(toggle, label);
       });
     }

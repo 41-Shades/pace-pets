@@ -35,14 +35,17 @@
       return [];
     }
 
+    const earliestRoundedStart =
+      bounds.min - root.CodexUsageValues.RELATIVE_RESET_PRECISION_MS;
     return history.samples
       .filter((sample) => {
         const collectedMs = LOGIC.dateMs(sample?.collectedAt);
+        const reading = sample?.windows?.[windowKey];
         return (
-          sample?.windows?.[windowKey] &&
           collectedMs !== null &&
-          collectedMs >= bounds.min &&
-          collectedMs <= bounds.max
+          collectedMs > earliestRoundedStart &&
+          collectedMs <= bounds.max &&
+          LOGIC.dateMs(reading?.resetsAt) === bounds.max
         );
       })
       .sort(

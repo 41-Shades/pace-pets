@@ -4,7 +4,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { releaseExtensionFilesFromContracts } from "./extension-check-required-files.mjs";
 import { createRuntimeDependencyContract } from "./runtime-dependency-contract.mjs";
-import { assertStorageSchemaDocumentCurrent } from "./storage-schema-doc.mjs";
 import { checkDashboardSmoke } from "./smoke-check-dashboard.mjs";
 
 const projectRoot = path.resolve(
@@ -185,18 +184,15 @@ const usageJs = readText("collector/extension/usage.js");
 const usageIntegrationAdaptersJs = readText(
   "collector/extension/usage-integration-adapters.js",
 );
-const extensionDocsHtml = readText("docs/extension.html");
 const publicDocsSource = [
   "README.md",
   "PRIVACY.md",
   "SECURITY.md",
-  "collector/extension/README.md",
   "docs/index.html",
   "docs/extension.html",
 ]
   .map((file) => readText(file))
   .join("\n");
-await assertStorageSchemaDocumentCurrent();
 checkDashboardSmoke({
   assert,
   assertIncludes,
@@ -207,7 +203,6 @@ checkDashboardSmoke({
   dashboardSource,
   dashboardStatusLogicSource: dashboardStatusLogicJs,
   dashboardStatusSource: dashboardStatusControllerJs,
-  extensionDocsHtml,
   productMetadata,
   runtimeDependencies,
   runtimeManifest,
@@ -227,11 +222,8 @@ assert(
 );
 assert(
   dashboardStatusControllerJs.includes(
-    "REFRESH_CONTROL.MANUAL_REFRESH_COOLDOWN_MS",
+    "REFRESH_CONTROL.refreshCooldownUntilMs(deadline)",
   ) &&
-    dashboardStatusControllerJs.includes(
-      "REFRESH_CONTROL.responseCooldownUntilMs(response)",
-    ) &&
     dashboardStatusControllerJs.includes(
       "REFRESH_CONTROL.manualRefreshResponseFailed(response)",
     ) &&
@@ -251,7 +243,6 @@ assert(
     dashboardStatusControllerJs.includes(
       'button.setAttribute("aria-disabled", String(disabled));',
     ) &&
-    backgroundJs.includes("REFRESH_CONTROL.MANUAL_REFRESH_COOLDOWN_MS") &&
     backgroundJs.includes("REFRESH_CONTROL.manualRefreshCooldownResponse") &&
     backgroundJs.includes("REFRESH_CONTROL.refreshNowResponse") &&
     backgroundJs.includes("PacePetsRefreshControl.refreshErrorResponse") &&
