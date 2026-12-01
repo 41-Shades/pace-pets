@@ -109,7 +109,7 @@
       lastAmount: null,
       lastProfile: null,
       next: { x: 0, y: 0 },
-      point: { x: 0, y: 0 },
+      pointsByProfile: new Map(),
       positions,
       texCoords,
     };
@@ -119,14 +119,25 @@
     if (amount === 0 && mesh.lastAmount === 0 && mesh.lastProfile === profile) {
       return false;
     }
-    for (let index = 0; index < mesh.base.length; index += 2) {
-      mesh.point.x = mesh.base[index];
-      mesh.point.y = mesh.base[index + 1];
-      Geometry.transformPoint(
-        Geometry.IMAGE_RECT,
+    let points = mesh.pointsByProfile.get(profile);
+    if (!points) {
+      points = [];
+      for (let index = 0; index < mesh.base.length; index += 2) {
+        points.push(
+          Geometry.preparePoint(Geometry.IMAGE_RECT, profile, {
+            x: mesh.base[index],
+            y: mesh.base[index + 1],
+          }),
+        );
+      }
+      mesh.pointsByProfile.set(profile, points);
+    }
+    for (let vertex = 0; vertex < points.length; vertex += 1) {
+      const index = vertex * 2;
+      Geometry.transformPreparedPoint(
         profile,
         amount,
-        mesh.point,
+        points[vertex],
         mesh.next,
       );
       surfacePosition(mesh.next, mesh.next);

@@ -11,18 +11,18 @@
   const REFRESH_NOW_MESSAGE_TYPE = "pacePets.refreshUsageNow";
   const CLEAR_USAGE_DATA_MESSAGE_TYPE = "pacePets.clearUsageData";
   const CLEAR_USAGE_DATA_FAILURE_MESSAGE = "Could not clear local usage data.";
-  const MANUAL_REFRESH_COOLDOWN_STORAGE_KEY =
-    "pacePetsManualRefreshCooldownUntil";
-  const MANUAL_REFRESH_COOLDOWN_MS = 60 * 1000;
+  const REFRESH_COOLDOWN_STORAGE_KEY = "pacePetsManualRefreshCooldownUntil";
+  const REFRESH_COOLDOWN_MS =
+    root.PacePetsRefreshSchedule.MIN_USAGE_REFRESH_INTERVAL_MS;
 
-  function manualRefreshCooldownUntilMs(value, nowMs = Date.now()) {
+  function refreshCooldownUntilMs(value, nowMs = Date.now()) {
     const valueMs =
       typeof value === "string" ? Date.parse(value) : Number(value);
     const currentMs = Number.isFinite(nowMs) ? nowMs : Date.now();
     if (
       !Number.isFinite(valueMs) ||
       valueMs <= currentMs ||
-      valueMs > currentMs + MANUAL_REFRESH_COOLDOWN_MS
+      valueMs > currentMs + REFRESH_COOLDOWN_MS
     ) {
       return 0;
     }
@@ -30,23 +30,8 @@
     return valueMs;
   }
 
-  function manualRefreshCooldownStorageValue(
-    cooldownUntilMs,
-    nowMs = Date.now(),
-  ) {
-    const valueMs = manualRefreshCooldownUntilMs(cooldownUntilMs, nowMs);
-    if (valueMs <= 0) {
-      return null;
-    }
-
-    const valueDate = new Date(valueMs);
-    return Number.isFinite(valueDate.getTime())
-      ? valueDate.toISOString()
-      : null;
-  }
-
   function cooldownRemainingMs(cooldownUntilMs, nowMs = Date.now()) {
-    const valueMs = manualRefreshCooldownUntilMs(cooldownUntilMs, nowMs);
+    const valueMs = refreshCooldownUntilMs(cooldownUntilMs, nowMs);
     if (!Number.isFinite(valueMs) || !Number.isFinite(nowMs)) {
       return 0;
     }
@@ -124,15 +109,6 @@
     return Number.isFinite(response?.cooldownRemainingMs);
   }
 
-  function responseCooldownUntilMs(response, nowMs = Date.now()) {
-    if (!isManualRefreshCooldownResponse(response)) {
-      return null;
-    }
-
-    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
-    return now + Math.max(0, response.cooldownRemainingMs);
-  }
-
   function manualRefreshResponseFailed(response) {
     return (
       response?.refreshStatus?.ok === false ||
@@ -143,8 +119,7 @@
   root.PacePetsRefreshControl = Object.freeze({
     CLEAR_USAGE_DATA_FAILURE_MESSAGE,
     CLEAR_USAGE_DATA_MESSAGE_TYPE,
-    MANUAL_REFRESH_COOLDOWN_MS,
-    MANUAL_REFRESH_COOLDOWN_STORAGE_KEY,
+    REFRESH_COOLDOWN_STORAGE_KEY,
     REFRESH_NOW_MESSAGE_TYPE,
     clearUsageDataErrorResponse,
     clearUsageDataMessage,
@@ -154,12 +129,10 @@
     isManualRefreshCooldownResponse,
     isRefreshNowMessage,
     manualRefreshCooldownResponse,
-    manualRefreshCooldownStorageValue,
-    manualRefreshCooldownUntilMs,
+    refreshCooldownUntilMs,
     manualRefreshResponseFailed,
     refreshErrorResponse,
     refreshNowMessage,
     refreshNowResponse,
-    responseCooldownUntilMs,
   });
 })(globalThis);

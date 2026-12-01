@@ -56,7 +56,7 @@ function loadEclipseIcon() {
       motionPreferenceEnabled: () => true,
     },
     document: { createElement: vi.fn(() => canvas) },
-    performance: { now: () => 1000 },
+    performance: { now: vi.fn(() => 1000) },
     window,
   });
   const source = fs.readFileSync(
@@ -70,7 +70,14 @@ function loadEclipseIcon() {
     querySelector: () => icon,
   });
 
-  return { canvas, context2d, controller, math, window };
+  return {
+    canvas,
+    context2d,
+    controller,
+    math,
+    now: context.performance.now,
+    window,
+  };
 }
 
 describe("Perfect Zero eclipse icon rendering", () => {
@@ -122,5 +129,22 @@ describe("Perfect Zero eclipse icon rendering", () => {
     controller.draw(1032);
     expect(context2d.createRadialGradient).toHaveBeenCalledTimes(16);
     expect(canvas).toMatchObject({ height: 56, width: 56 });
+  });
+
+  it("waits under the cover and resumes at the original phase", () => {
+    const { controller, now, window } = loadEclipseIcon();
+    const draw = vi.spyOn(controller, "draw");
+    controller.setCovered(true);
+    controller.start();
+    expect(draw).not.toHaveBeenCalled();
+    expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+    now.mockReturnValue(10600);
+    controller.setCovered(false);
+    expect(controller.startedAtMs).toBe(1000);
+    expect(draw).toHaveBeenCalledExactlyOnceWith(10600);
+    controller.setCovered(true);
+    controller.stop();
+    controller.setCovered(false);
+    expect(window.requestAnimationFrame).toHaveBeenCalledOnce();
   });
 });

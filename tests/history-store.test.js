@@ -303,11 +303,12 @@ describe("CodexUsageHistory durable storage normalization", () => {
       done({ codexUsageHistory: storedHistory });
     });
 
-    const result = await globalThis.CodexUsageHistory.appendUsageSnapshot(
-      { windows },
-      "2026-05-25T10:10:00.000Z",
+    const result = await globalThis.CodexUsageHistory.runUsageDataTransaction(
+      (data) =>
+        data.prepareUsageSnapshot({ windows }, "2026-05-25T10:10:00.000Z"),
     );
 
+    expect(result.historyChanged).toBe(false);
     expect(result.stored).toBe(false);
     expect(result.history).toEqual(storedHistory);
     expect(globalThis.chrome.storage.local.set).not.toHaveBeenCalled();

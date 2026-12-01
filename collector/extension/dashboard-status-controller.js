@@ -119,10 +119,7 @@
       }
 
       this.manualRefreshCooldownTimer = window.setTimeout(
-        () => {
-          this.updateManualRefreshButton();
-          this.scheduleManualRefreshCooldownTimer();
-        },
+        () => this.updateManualRefreshButton(),
         Math.min(1000, remainingMs),
       );
     }
@@ -289,8 +286,6 @@
 
     startManualRefreshAttempt() {
       this.manualRefreshInFlight = true;
-      this.manualRefreshCooldownUntilMs =
-        Date.now() + REFRESH_CONTROL.MANUAL_REFRESH_COOLDOWN_MS;
       this.clearManualRefreshFeedback();
       this.renderCollectionStatus();
     }
@@ -300,11 +295,10 @@
       this.renderCollectionStatus();
     }
 
-    applyManualRefreshCooldown(response) {
-      const cooldownUntilMs = REFRESH_CONTROL.responseCooldownUntilMs(response);
-      if (cooldownUntilMs !== null) {
-        this.manualRefreshCooldownUntilMs = cooldownUntilMs;
-      }
+    setRefreshCooldown(deadline) {
+      this.manualRefreshCooldownUntilMs =
+        REFRESH_CONTROL.refreshCooldownUntilMs(deadline);
+      this.updateManualRefreshButton();
     }
 
     manualRefreshResponseFailed(response) {
@@ -313,7 +307,6 @@
 
     async applyManualRefreshResponse(response) {
       const refreshFailed = this.manualRefreshResponseFailed(response);
-      this.applyManualRefreshCooldown(response);
 
       if (response?.refreshStatus) {
         this.setCurrentRefreshStatus(response.refreshStatus);
@@ -380,6 +373,7 @@
       refreshFailureDetail: controller.refreshFailureDetail.bind(controller),
       runManualRefresh: controller.runManualRefresh.bind(controller),
       setLastCollected: controller.setLastCollected.bind(controller),
+      setRefreshCooldown: controller.setRefreshCooldown.bind(controller),
       setStatus: controller.setStatus.bind(controller),
     });
   }

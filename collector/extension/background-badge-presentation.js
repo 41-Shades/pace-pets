@@ -58,7 +58,7 @@
     await presentBadge(text, color, title);
   }
 
-  async function selectedBadgeWindowKey(windows = {}) {
+  async function readBadgeWindowSelection(windows) {
     try {
       const items = await EXTENSION_STORAGE.getLocal(BADGE_WINDOW_STORAGE_KEY);
       const rawWindowKey = items[BADGE_WINDOW_STORAGE_KEY];
@@ -70,22 +70,38 @@
         windows,
         storedWindowKey,
       );
-      if (
-        USAGE_WINDOWS.availableWindowKeys(windows).length > 0 &&
-        rawWindowKey !== selectedWindowKey
-      ) {
-        await EXTENSION_STORAGE.setLocal({
-          [BADGE_WINDOW_STORAGE_KEY]: selectedWindowKey,
-        });
-      }
-      return selectedWindowKey;
+      return {
+        windowKey: selectedWindowKey,
+        needsWrite:
+          rawWindowKey !== selectedWindowKey &&
+          USAGE_WINDOWS.availableWindowKeys(windows).length > 0,
+      };
     } catch (error) {
       console.warn("Could not resolve badge window preference:", error);
-      return USAGE_WINDOWS.firstAvailableWindowKey(
-        windows,
-        BACKGROUND_LOGIC.DEFAULT_BADGE_WINDOW_KEY,
-      );
+      return {
+        windowKey: USAGE_WINDOWS.firstAvailableWindowKey(
+          windows,
+          BACKGROUND_LOGIC.DEFAULT_BADGE_WINDOW_KEY,
+        ),
+        needsWrite: false,
+      };
     }
+  }
+
+  async function persistBadgeWindowSelection(selection) {
+    if (selection.needsWrite) {
+      await EXTENSION_STORAGE.setLocal({
+        [BADGE_WINDOW_STORAGE_KEY]: selection.windowKey,
+      }).catch((error) => {
+        console.warn("Could not store the badge window preference:", error);
+      });
+    }
+  }
+
+  async function selectedBadgeWindowKey(windows = {}) {
+    const selection = await readBadgeWindowSelection(windows);
+    await persistBadgeWindowSelection(selection);
+    return selection.windowKey;
   }
 
   async function readDeveloperOptions() {
@@ -110,37 +126,37 @@
     );
   }
 
-  async function updatePaceBadge(windows, history = null, atMs = Date.now()) {
+  async function preparePaceBadge(windows, history = null, atMs = Date.now()) {
     const developerOptions = await readDeveloperOptions();
-    const preferredWindowKey = await selectedBadgeWindowKey(windows);
+    const selection = await readBadgeWindowSelection(windows);
     const badgeDisplay = BACKGROUND_LOGIC.badgeDisplayForWindows({
       atMs,
       criticalBadgeWindow: developerOptions.criticalBadgeWindow,
       forcedBadgeState: forcedBadgeState(developerOptions),
       history,
-      preferredWindowKey,
+      preferredWindowKey: selection.windowKey,
       windows,
     });
 
-    await setBadge(
-      badgeDisplay.badgeText,
-      badgeDisplay.badgeColor,
-      badgeDisplay.title,
-      { developerOptions },
-    );
     return {
-      badgePaceRatio: badgeDisplay.badgePaceRatio,
-      paceRatio: badgeDisplay.paceRatio,
+      ...badgeDisplay,
+      developerOptions,
       presentedAtMs: atMs,
-      presentedStateKeysByWindow: badgeDisplay.presentedStateKeysByWindow,
-      windowKey: badgeDisplay.windowKey,
+      selection,
     };
+  }
+
+  async function applyPaceBadge(badge, { selectionPersisted = false } = {}) {
+    if (!selectionPersisted) {
+      await persistBadgeWindowSelection(badge.selection);
+    }
+    await setBadge(badge.badgeText, badge.badgeColor, badge.title, badge);
   }
 
   async function updateEmptyBadge({ clearWhenEmpty = false } = {}) {
     const developerOptions = await readDeveloperOptions();
     if (developerOptions.criticalBadgeWindow) {
-      await updatePaceBadge({});
+      await applyPaceBadge(await preparePaceBadge({}));
       return;
     }
 
@@ -164,9 +180,10 @@
   }
 
   root.PacePetsBackgroundBadgePresentation = Object.freeze({
+    applyPaceBadge,
+    preparePaceBadge,
     selectedBadgeWindowKey,
     setBadge,
     updateEmptyBadge,
-    updatePaceBadge,
   });
 })(globalThis);

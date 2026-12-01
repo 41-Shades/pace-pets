@@ -200,6 +200,22 @@ describe("extreme brake canvas rendering", () => {
     ]);
   });
 
+  it("releases the canvas after the last falling shard leaves", () => {
+    const values = particleValues({
+      durationMs: 3000,
+      gravity: 1000,
+      rotation: 0,
+      speed: 1000,
+      spin: 0,
+    });
+    values[0] = 90;
+    const harness = createHarness([1, ...values], 1);
+    harness.renderNextFrame(100);
+    harness.renderNextFrame(1000);
+    expect(harness.context.fill).toHaveBeenCalledOnce();
+    expect(harness.canvas.remove).toHaveBeenCalledOnce();
+  });
+
   it("retains off-screen particles that later return to the viewport", () => {
     const randomValues = [
       1,

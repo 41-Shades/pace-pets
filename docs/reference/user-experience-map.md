@@ -1,47 +1,28 @@
 # User Experience Map
 
-Status: reference.
-
-Compact map of the public extension's user-facing interactions and experiences.
-Paths use `→`, stay within three steps, and exclude local developer controls.
-
 ## Tier 1 — Primary
 
-Core paths that deliver Pace Pets' main value.
+- **See pace at a glance** — Read the toolbar badge for pace or a critical-window alert.
+- **Open the dashboard** — Select the toolbar icon or choose **Open Pace Pets** in its menu → view pace, usage, reset timing, and history.
+- **Complete the first check** — Open the dashboard and grant optional ChatGPT site access from its refresh control.
+- **Refresh usage** — Select **Check now** when available in the dashboard or **Check usage now** in the toolbar menu.
+- **Inspect history** — Hover or touch the chart → read the nearest point's timestamp and available values.
+- **Switch usage window** — Select the window control or press `T` → view the other available window.
 
-- **See pace at a glance:** View the toolbar badge → read pace or a critical-window alert.
-- **Open the dashboard:** Select the Pace Pets toolbar icon → view current pace, usage, time, burnout, reset timing, and history.
-- **Complete the first check:** Open the dashboard → select **Check now** → grant optional ChatGPT site access.
-- **Refresh actionable usage:** Open the dashboard or toolbar context menu → select **Check now** or **Check usage now** → view the updated status.
-- **Inspect history:** Open the dashboard → hover or touch the chart → read the nearest timestamp, usage, time, and pace values.
-- **Switch usage window:** Open the dashboard → select the window control or press `T` → view another available window.
+The latest successful check determines which windows are available. If the
+selected window disappears, Pace Pets selects a remaining one and keeps that
+selection when the old window returns.
 
 ## Tier 2 — Secondary
 
-Supporting preferences, context, and local-data controls.
-
-- **Choose the toolbar badge window:** Right-click the toolbar icon → select an available badge window.
-- **Change theme:** Open the dashboard → select the theme control.
-- **Change motion:** Open the dashboard → turn motion effects on or off.
-- **Change sound:** Open the dashboard → enable, mute, or adjust dashboard audio.
-- **Understand burnout:** Open the dashboard → hover or focus **Burnout** → read its meaning.
-- **Read product information:** Open the dashboard → select **About Pace Pets** → read product, privacy, affiliation, and source details.
-- **Clear local data:** Open **About Pace Pets** → select **Clear data** → return to the reset dashboard state.
-- **Open a product link:** Open **About Pace Pets** → select 41 Shades, Chrome Web Store, or GitHub.
+- **Choose the badge window** — Right-click the toolbar icon → choose an available window.
+- **Adjust the dashboard** — Use the theme, motion, or audio controls.
+- **Understand burnout** — Hover or focus **Burnout** → read what the projection means.
+- **Read product information** — Open **About Pace Pets** → read privacy and affiliation details or follow the product links.
+- **Clear local data** — Open **About Pace Pets** → select **Clear data**.
 
 ## Tier 3 — Other
 
-Alternate, playful, passive, and rare experiences.
-
-- **Use toolbar shortcuts:** Right-click the toolbar icon → open Pace Pets, check usage, or choose the badge window.
-- **Dismiss transient UI:** Press `Esc` → close the info panel, early-reset response, or tooltip.
-- **Try early reset:** Open the dashboard → select `!!` → receive the playful no-op response.
-- **Scan the pace catalog:** Open the dashboard → view the passive state rail → find the highlighted current state.
-- **See a pace-state effect:** Open or leave the dashboard visible → enter a pace level → see its matching card, icon, and motion treatment.
-- **See an imperfect-state effect:** Open or leave the dashboard visible → reach **Splat!** or **Nothingness** → see its matching presentation.
-- **See a perfect-state experience:** Open or leave the dashboard visible → reach **Big Bang**, **Perfect sync**, **Perfect zero**, or **Singularity** → see its matching special presentation.
-
-Pace Pets offers only the usage windows reported by the signed-in account's
-latest successful check. A newly reported window becomes available without
-changing the current selection; a selected window that disappears falls back
-to the remaining available window.
+- **Dismiss transient UI** — Press `Esc` → close About, the early-reset response, or a tooltip.
+- **Try early reset** — Select `!!` → see the playful response.
+- **See a pace-state effect** — Leave the dashboard visible → a pace change updates the card, icon, and rail, with motion when enabled.

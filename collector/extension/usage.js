@@ -26,7 +26,7 @@
   const DEFAULT_USAGE_ADAPTER = DEFAULT_USAGE_PROVIDER.adapter;
   const UNSUPPORTED_USAGE_MESSAGE =
     "ChatGPT usage response changed; Pace Pets needs an update.";
-  const RELATIVE_RESET_PRECISION_MS = 60 * 1000;
+  const { RELATIVE_RESET_PRECISION_MS } = USAGE_VALUES;
   const { dateMs, numberFrom, percentComplement, percentFrom } = USAGE_VALUES;
 
   function valueFrom(object, key) {
@@ -53,9 +53,9 @@
     return null;
   }
 
-  function firstValueFromKeys(object, keys) {
+  function firstValueFromKeys(object, keys, parse = (value) => value) {
     for (const key of keys) {
-      const value = valueFrom(object, key);
+      const value = parse(valueFrom(object, key));
       if (value !== null) {
         return value;
       }
@@ -63,45 +63,49 @@
     return null;
   }
 
-  function epochMs(value) {
-    const numeric = numberFrom(value);
-    if (numeric !== null) {
-      return numeric < 1000000000000 ? numeric * 1000 : numeric;
-    }
-
-    if (typeof value === "string" && value.trim()) {
-      const parsed = dateMs(value);
-      if (Number.isFinite(parsed)) {
-        return parsed;
-      }
-    }
-
-    return null;
+  function validTimestampMs(ms) {
+    const timestamp = new Date(ms).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
   }
 
-  function deterministicRelativeResetMs(relativeSeconds, observedAtMs) {
+  function resetNumber(value) {
+    return typeof value === "number" ||
+      (typeof value === "string" && value.trim())
+      ? numberFrom(value)
+      : null;
+  }
+
+  function epochMs(value) {
+    const numeric = resetNumber(value);
+    if (numeric !== null) {
+      return validTimestampMs(
+        numeric < 1000000000000 ? numeric * 1000 : numeric,
+      );
+    }
+
+    return typeof value === "string" ? dateMs(value) : null;
+  }
+
+  function deterministicRelativeResetMs(value, observedAtMs) {
+    const relativeSeconds = resetNumber(value);
+    if (relativeSeconds === null) {
+      return null;
+    }
     const estimatedResetMs = observedAtMs + relativeSeconds * 1000;
-    const roundToBoundary = relativeSeconds > 0 ? Math.ceil : Math.round;
-    return (
+    const roundToBoundary = relativeSeconds > 0 ? Math.ceil : Math.floor;
+    return validTimestampMs(
       roundToBoundary(estimatedResetMs / RELATIVE_RESET_PRECISION_MS) *
-      RELATIVE_RESET_PRECISION_MS
+        RELATIVE_RESET_PRECISION_MS,
     );
   }
 
   function resetMsFrom(windowData, adapter, observedAtMs) {
-    const absoluteMs = epochMs(
-      firstValueFromKeys(windowData, adapter.resetAtKeys),
+    return (
+      firstValueFromKeys(windowData, adapter.resetAtKeys, epochMs) ??
+      firstValueFromKeys(windowData, adapter.resetAfterSecondsKeys, (value) =>
+        deterministicRelativeResetMs(value, observedAtMs),
+      )
     );
-    if (absoluteMs !== null) {
-      return absoluteMs;
-    }
-
-    const relativeSeconds = numberFrom(
-      firstValueFromKeys(windowData, adapter.resetAfterSecondsKeys),
-    );
-    return relativeSeconds === null
-      ? null
-      : deterministicRelativeResetMs(relativeSeconds, observedAtMs);
   }
 
   function durationMinutesFrom(windowData, adapter) {

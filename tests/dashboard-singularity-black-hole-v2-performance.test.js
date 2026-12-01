@@ -152,7 +152,7 @@ describe("Singularity black-hole V2 rendering", () => {
       "smoothstep(2.55, 3.18, rawProgress)",
     );
     expect(FRAGMENT_SHADER_SOURCE).toContain(
-      "smoothstep(3.38, 3.92, rawProgress)",
+      "smoothstep(3.38, WHITEOUT_END, rawProgress)",
     );
   });
 });

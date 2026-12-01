@@ -73,57 +73,38 @@ describe("PacePetsBackgroundTransitionRefresh watch windows", () => {
         atMs,
       ),
     ).toBe(true);
-    expect(
-      transition.transitionWatchWindowKeys({
-        fiveHour: weeklyWindow({ remainingPercent: 1 }),
-        weekly: weeklyWindow({
-          remainingPercent: 42,
-          resetsAt: "2026-05-25T14:00:00.000Z",
-          windowMinutes: 300,
-        }),
-      }),
-    ).toEqual(["fiveHour"]);
   });
 
-  it("runs transition refreshes no more than once per minute", () => {
+  it("schedules the earliest transition across both windows within the polling limits", () => {
+    const start = Date.now();
     const transition = globalThis.PacePetsBackgroundTransitionRefresh;
-    const windows = { weekly: weeklyWindow() };
-    const recentStatus = {
-      ok: true,
-      refreshedAt: "2026-05-25T11:59:30.000Z",
-    };
-    const dueStatus = {
-      ok: true,
-      refreshedAt: "2026-05-25T11:59:00.000Z",
-    };
-    const atMs = Date.parse("2026-05-25T12:00:00.000Z");
-
+    const fiveHour = weeklyWindow({
+      remainingPercent: 20,
+      windowMinutes: 300,
+      resetsAt: new Date(start + 240_000).toISOString(),
+    });
+    expect(transition.nextUsageRefreshAt({ fiveHour }, start)).toBe(
+      start + 150_001,
+    );
     expect(
-      transition.shouldRunTransitionRefresh({
-        atMs,
-        refreshStatus: recentStatus,
-        windows,
-      }),
-    ).toBe(false);
-    expect(
-      transition.shouldRunTransitionRefresh({
-        atMs,
-        refreshStatus: dueStatus,
-        windows,
-      }),
-    ).toBe(true);
-    expect(
-      transition.shouldRunTransitionRefresh({
-        atMs,
-        refreshStatus: { ok: false, refreshedAt: dueStatus.refreshedAt },
-        windows,
-      }),
-    ).toBe(false);
+      transition.nextUsageRefreshAt(
+        { fiveHour, weekly: weeklyWindow() },
+        start,
+      ),
+    ).toBe(start + 60_000);
+    const weekly = weeklyWindow({
+      remainingPercent: 40,
+      resetsAt: new Date(start + 52 * 60_000).toISOString(),
+    });
+    expect(transition.nextUsageRefreshAt({ weekly }, start)).toBe(
+      start + 96_001,
+    );
+    expect(transition.nextUsageRefreshAt({}, start)).toBe(start + 300_000);
   });
 });
 
 describe("PacePetsBackgroundTransitionRefresh runner", () => {
-  it("promotes a badge presentation wakeup to a usage refresh in transition watch", async () => {
+  it("checks usage on startup inside a transition window", async () => {
     const transition = globalThis.PacePetsBackgroundTransitionRefresh;
     const runScheduledRefresh = vi.fn(async () => "refreshed");
     const updatePaceBadgeFromHistory = vi.fn();
@@ -148,7 +129,7 @@ describe("PacePetsBackgroundTransitionRefresh runner", () => {
     expect(updatePaceBadgeFromHistory).not.toHaveBeenCalled();
   });
 
-  it("keeps presentation-only refreshes outside transition watch", async () => {
+  it("uses cached usage on startup outside a transition window", async () => {
     const transition = globalThis.PacePetsBackgroundTransitionRefresh;
     const refreshStatus = {
       ok: true,

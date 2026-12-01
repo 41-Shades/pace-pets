@@ -237,7 +237,10 @@
     return normalizeRefreshStatus(items[REFRESH_STATUS_STORAGE_KEY]);
   }
 
-  async function writeRefreshStatusInTransaction(refreshStatus) {
+  async function writeRefreshStatusInTransaction(
+    refreshStatus,
+    { history, badgeWindowKey } = {},
+  ) {
     const normalized = normalizeRefreshStatus(refreshStatus);
     if (!normalized) {
       throw new Error("Refresh status did not include a valid checked time.");
@@ -245,6 +248,10 @@
 
     await EXTENSION_STORAGE.setLocal({
       [REFRESH_STATUS_STORAGE_KEY]: normalized,
+      ...(history && { [HISTORY_STORAGE_KEY]: history }),
+      ...(badgeWindowKey && {
+        [USAGE_WINDOWS.BADGE_WINDOW_STORAGE_KEY]: badgeWindowKey,
+      }),
     });
     return normalized;
   }
@@ -260,7 +267,7 @@
     };
   }
 
-  async function appendUsageSnapshotInTransaction(
+  async function prepareUsageSnapshot(
     payload,
     collectedAt = new Date().toISOString(),
   ) {
@@ -272,7 +279,7 @@
     }
 
     const snapshot = await readHistorySnapshot({ repair: false });
-    const updatedHistory = await persistHistoryChange(snapshot, {
+    const updatedHistory = normalizeHistory({
       historyVersion: HISTORY_VERSION,
       samples: snapshot.history.samples.concat(sample),
     });
@@ -283,6 +290,7 @@
 
     return {
       history: updatedHistory,
+      historyChanged: !historyValuesEqual(updatedHistory, snapshot.storedValue),
       sample: storedSample || latestStoredSample || sample,
       stored: Boolean(storedSample),
       checkedAt: sample.collectedAt,
@@ -290,7 +298,7 @@
   }
 
   const USAGE_DATA_TRANSACTION = Object.freeze({
-    appendUsageSnapshot: appendUsageSnapshotInTransaction,
+    prepareUsageSnapshot,
     clearUsageData: clearUsageDataInTransaction,
     readHistory: readHistoryInTransaction,
     readRefreshStatus: readRefreshStatusInTransaction,
@@ -330,12 +338,6 @@
     return runUsageDataTransaction((usageData) => usageData.clearUsageData());
   }
 
-  function appendUsageSnapshot(payload, collectedAt) {
-    return runUsageDataTransaction((usageData) =>
-      usageData.appendUsageSnapshot(payload, collectedAt),
-    );
-  }
-
   function latestSample(history) {
     return history?.samples?.[history.samples.length - 1] || null;
   }
@@ -347,7 +349,6 @@
     RETENTION_DAYS,
     MAX_SAMPLES,
     PLATEAU_SAMPLE_INTERVAL_MINUTES,
-    appendUsageSnapshot,
     clearUsageData,
     latestSample,
     normalizeHistory,

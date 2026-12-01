@@ -21,7 +21,11 @@
   }
 
   function shouldStopPerfectZeroPageBackground(controller, active) {
-    return !active || controller.motionPreferenceEnabled?.() === false;
+    return (
+      !active ||
+      document.hidden ||
+      controller.motionPreferenceEnabled?.() === false
+    );
   }
 
   function hasMatchingPerfectZeroPageBackgroundScene(

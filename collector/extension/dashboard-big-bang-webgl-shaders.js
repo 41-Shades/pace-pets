@@ -1,6 +1,7 @@
 (function attachPacePetsDashboardBigBangWebglShaders(root) {
   "use strict";
 
+  const END_SECONDS = 10.35;
   const VERTEX_SHADER_SOURCE = `
 attribute vec2 a_position;
 void main() {
@@ -67,13 +68,7 @@ float seedHash(float salt) {
 float angularDelta(float angle, float target) {
   return abs(atan(sin(angle - target), cos(angle - target)));
 }
-float pulseWindow(
-  float localSeconds,
-  float start,
-  float attack,
-  float hold,
-  float release
-) {
+float pulseWindow(float localSeconds, float start, float attack, float hold, float release) {
   return smoothstep(start, start + attack, localSeconds) *
     (1.0 - smoothstep(start + attack + hold, start + attack + hold + release, localSeconds));
 }
@@ -108,7 +103,7 @@ float matterStar(vec2 grid, vec2 cell, float reveal, float fade) {
 float matterField(vec2 fromCenter, float localSeconds) {
   float reveal = smoothstep(5.0, 8.2, localSeconds);
   float lateSparse = mix(1.0, 0.24, smoothstep(7.2, 10.1, localSeconds));
-  float fade = (1.0 - smoothstep(9.15, 10.35, localSeconds)) * lateSparse;
+  float fade = (1.0 - smoothstep(9.15, ${END_SECONDS}, localSeconds)) * lateSparse;
   float drift = 1.0 + easeOutCubic((localSeconds - 4.0) / 8.2) * 0.86;
   vec2 grid = fromCenter / drift * mix(28.0, 54.0, reveal);
   vec2 baseCell = floor(grid);
@@ -161,18 +156,15 @@ float crackRayEvent(
     smoothstep(0.08, 0.62, ridge(fbm(vec2(radius * 36.0 - age * 28.0, angle * 7.0))));
   return (trunk * 1.1 + forks * forkGate * 0.5 + sparks * 0.18) * broken * gaps * radialGate * pulse * intensity;
 }
-float volleyRayEvent(
-  float angle,
-  float radius,
-  float localSeconds,
-  float rayAngle,
-  float start,
-  float reach,
-  float width,
-  float intensity
-) {
+const vec3 VOLLEY_PULSE = vec3(0.018, 0.12, 0.34);
+const float VOLLEY_START = 0.26, VOLLEY_INTERVAL = 0.19, VOLLEY_JITTER = 0.22;
+const int VOLLEY_COUNT = 42;
+const float VOLLEY_GROUP_SIZE = 9.0;
+float volleyRayEvent(float angle, float radius, float localSeconds, float rayAngle,
+                    float start, float reach, float width, float intensity) {
   float age = max(0.0, localSeconds - start);
-  float pulse = pulseWindow(localSeconds, start, 0.018, 0.12, 0.34);
+  float pulse = pulseWindow(localSeconds, start, VOLLEY_PULSE.x, VOLLEY_PULSE.y, VOLLEY_PULSE.z);
+  if (pulse == 0.0) { return 0.0; }
   float head = mix(0.07, reach, easeOutCubic(age / 0.24));
   float radialGate =
     smoothstep(0.018, 0.08, radius) *
@@ -183,20 +175,16 @@ float volleyRayEvent(
     pow(max(0.0, sin(radius * 86.0 - age * 52.0 + rayAngle * 11.0) * 0.5 - 0.12), 2.0);
   return line * (0.78 + beads) * radialGate * pulse * intensity;
 }
-float crackRayBurst(float angle, float radius, float localSeconds) {
-  float joltAngle = -0.4 + hash(vec2(91.0, 4.0)) * 0.8;
-  float cracks =
-    crackRayEvent(angle, radius, localSeconds, joltAngle, 0.04, 1.85, 0.018, 3.1) +
-    crackRayEvent(angle, radius, localSeconds, joltAngle + 1.72, 0.18, 1.42, 0.022, 1.65) +
-    crackRayEvent(angle, radius, localSeconds, joltAngle - 2.08, 0.28, 1.54, 0.02, 1.52);
-
-  float density = seedHash(71.0), cascade = 0.0;
-  for (int i = 0; i < 42; i += 1) {
+float volleyCascade(float angle, float radius, float localSeconds, float density) {
+  float lastStart = VOLLEY_START + floor(float(VOLLEY_COUNT - 1) / VOLLEY_GROUP_SIZE) * VOLLEY_INTERVAL + VOLLEY_JITTER;
+  if (localSeconds <= VOLLEY_START || localSeconds >= lastStart + VOLLEY_PULSE.x + VOLLEY_PULSE.y + VOLLEY_PULSE.z) { return 0.0; }
+  float cascade = 0.0;
+  for (int i = 0; i < VOLLEY_COUNT; i += 1) {
     float index = float(i);
     float seed = hash(vec2(index * 2.7, 5.9 + u_seed * 7.0));
     float rayAngle = -PI + 2.0 * PI * seed;
-    float wave = floor(index / 9.0);
-    float start = 0.26 + wave * 0.19 + hash(vec2(index, 3.4)) * 0.22;
+    float wave = floor(index / VOLLEY_GROUP_SIZE);
+    float start = VOLLEY_START + wave * VOLLEY_INTERVAL + hash(vec2(index, 3.4)) * VOLLEY_JITTER;
     float reach = mix(1.08, 2.38, hash(vec2(index, 8.8)));
     float width = mix(0.006, 0.022, hash(vec2(index, 12.6)));
     float intensity = mix(0.46, 1.46, hash(vec2(index, 1.7))) * mix(0.82, 1.28, density) * mix(0.75, 1.35, smoothstep(0.3, 1.58, start));
@@ -211,7 +199,17 @@ float crackRayBurst(float angle, float radius, float localSeconds) {
       intensity * step(0.14 - density * 0.14, hash(vec2(index, 19.4)))
     );
   }
+  return cascade;
+}
+float crackRayBurst(float angle, float radius, float localSeconds) {
+  float joltAngle = -0.4 + hash(vec2(91.0, 4.0)) * 0.8;
+  float cracks =
+    crackRayEvent(angle, radius, localSeconds, joltAngle, 0.04, 1.85, 0.018, 3.1) +
+    crackRayEvent(angle, radius, localSeconds, joltAngle + 1.72, 0.18, 1.42, 0.022, 1.65) +
+    crackRayEvent(angle, radius, localSeconds, joltAngle - 2.08, 0.28, 1.54, 0.02, 1.52);
 
+  float density = seedHash(71.0);
+  float cascade = volleyCascade(angle, radius, localSeconds, density);
   float speedComb =
     pow(max(0.0, ridge(fbm(vec2(angle * 92.0 + u_seed * 5.0, radius * 1.6 - localSeconds * 3.0))) - 0.18), 2.1) *
     smoothstep(0.08, 0.3, radius) *
@@ -290,7 +288,7 @@ float broadRayVeil(float angle, float radius, float localSeconds, float burst) {
 
 void main() {
   float localSeconds = u_localMs * 0.001;
-  if (localSeconds >= 10.35) { gl_FragColor = vec4(0.0); return; }
+  if (localSeconds >= ${END_SECONDS}) { gl_FragColor = vec4(0.0); return; }
   vec2 uv = gl_FragCoord.xy / u_resolution.xy;
   vec2 space = uv * 2.0 - 1.0;
   space.x *= u_resolution.x / u_resolution.y;
@@ -369,7 +367,7 @@ void main() {
       filamentRange;
   }
   float matter = 0.0;
-  if (localSeconds > 5.0 && localSeconds < 10.35)
+  if (localSeconds > 5.0 && localSeconds < ${END_SECONDS})
     matter = matterField(fromCenter, localSeconds);
   float temperatureBias = seedHash(23.7);
 
@@ -394,6 +392,7 @@ void main() {
 `;
 
   root.PacePetsDashboardBigBangWebglShaders = Object.freeze({
+    END_SECONDS,
     FRAGMENT_SHADER_SOURCE,
     VERTEX_SHADER_SOURCE,
   });

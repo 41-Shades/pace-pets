@@ -190,6 +190,13 @@
   opacity: 0.52;
 }
 
+#clear-data-error:not(:empty) {
+  color: var(--info-panel-subhead);
+  font-size: 0.82rem;
+  margin-top: 8px;
+  text-align: end;
+}
+
 .info-panel-clear-data:focus-visible {
   background: var(--info-panel-action-hover);
   color: color-mix(

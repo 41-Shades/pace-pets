@@ -11,6 +11,7 @@ function deferredPromise() {
 }
 
 function installPresentationCommit(app) {
+  app.elements = { clearDataError: { textContent: "" } };
   app.dashboardPresentationAuthoritative = true;
   app.dashboardStateMutationInProgress = false;
   app.paceView = { playPendingSpecialTransition: vi.fn() };
@@ -23,6 +24,7 @@ beforeAll(async () => {
   await importExtensionScript("collector/extension/dashboard-state-loader.js");
   await importExtensionScript("collector/extension/dashboard-app-core.js");
   await importExtensionScript("collector/extension/dashboard-state-methods.js");
+  await importExtensionScript("collector/extension/dashboard-event-methods.js");
   await importExtensionScript(
     "collector/extension/dashboard-history-timing-methods.js",
   );
@@ -89,6 +91,33 @@ describe("PacePetsDashboardApp clear data", () => {
 });
 
 describe("PacePetsDashboardApp clear failure", () => {
+  it("shows a safe inline failure and enables a retry", async () => {
+    const app = Object.create(globalThis.PacePetsDashboardApp.prototype);
+    const button = { disabled: false };
+    const alert = { textContent: "" };
+    app.elements = { clearDataButton: button, clearDataError: alert };
+    app.REFRESH_CONTROL = {
+      CLEAR_USAGE_DATA_FAILURE_MESSAGE: "Could not clear local usage data.",
+    };
+    app.appTooltips = { releasePointerClickFocus: vi.fn() };
+    app.clearLocalUsageData = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Internal failure"))
+      .mockResolvedValueOnce();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const first = app.handleClearDataClick({});
+      expect(button.disabled).toBe(true);
+      await first;
+      expect(alert.textContent).toBe("Could not clear local usage data.");
+      expect(button.disabled).toBe(false);
+      await app.handleClearDataClick({});
+      expect(alert.textContent).toBe("");
+      expect(button.disabled).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
   it("restores the prior presentation authority before reporting failure", async () => {
     const originalChrome = globalThis.chrome;
     const errorMessage = "Clear failed.";

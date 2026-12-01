@@ -37,9 +37,6 @@
       "Sprint intensity controls must load before preview-control.js.",
     );
   }
-  const SPRINT_INTENSITY_PREVIEW_TIME_PERCENT = Math.floor(
-    100 / SPRINT_INTENSITY.RATIO_RANGE[1],
-  );
   const LIVE_TIMING_PREVIEW_STATE_KEYS = Object.freeze([PACE_STATES.splat.key]);
 
   function pacePreviewPercentPair(
@@ -109,7 +106,9 @@
     return sprintRatio === null
       ? null
       : pacePreviewPercentPair(sprintRatio, {
-          timePercent: SPRINT_INTENSITY_PREVIEW_TIME_PERCENT,
+          timePercent: Math.floor(
+            100 / Math.max(SPRINT_INTENSITY.BASE_PEAK_RATIO, sprintRatio),
+          ),
         });
   }
 

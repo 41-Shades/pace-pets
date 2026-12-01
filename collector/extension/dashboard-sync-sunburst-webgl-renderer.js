@@ -126,64 +126,76 @@
     }
   }
 
-  function writeVertex(data, offset, ray, corner, turnover) {
-    const [side, isOuter] = corner;
-    const fade = turnover.fadeState(ray);
-    data.set([ray.angle, ray.width, ray.innerWidthScale, side], offset);
-    data.set([isOuter, isOuter, ray.length, ray.alpha], offset + 4);
-    data.set(
-      [ray.delay, ray.duration, ray.blur, ray.tipLightness / 100],
-      offset + 8,
-    );
-    data.set(
-      [
-        ray.lengthMotionAmplitude,
-        ray.lengthMotionDurationMs,
-        ray.lengthMotionPhase,
-        ray.lengthMotionSecondaryDurationMs,
-      ],
-      offset + 12,
-    );
-    data.set(
-      [
-        ray.lengthMotionSecondaryPhase,
-        fade?.mode || 0,
-        fade?.startedAtMs || 0,
-        fade?.durationMs || 1,
-      ],
-      offset + 16,
-    );
-    data.set(
-      [
-        ray.hue,
-        ray.saturation / 100,
-        ray.highlightLightness / 100,
-        ray.bodyLightness / 100,
-      ],
-      offset + 20,
-    );
+  const CORNERS = [
+    [-1, 0],
+    [-1, 1],
+    [1, 1],
+    [-1, 0],
+    [1, 1],
+    [1, 0],
+  ];
+
+  const packedProfiles = new WeakMap();
+
+  function packedProfile(ray) {
+    let profile = packedProfiles.get(ray);
+    if (profile) {
+      return profile;
+    }
+    profile = new Float32Array(VERTICES_PER_RAY * ATTRIBUTE_FLOATS);
+    const vertex = [
+      ray.angle,
+      ray.width,
+      ray.innerWidthScale,
+      0,
+      0,
+      0,
+      ray.length,
+      ray.alpha,
+      ray.delay,
+      ray.duration,
+      ray.blur,
+      ray.tipLightness / 100,
+      ray.lengthMotionAmplitude,
+      ray.lengthMotionDurationMs,
+      ray.lengthMotionPhase,
+      ray.lengthMotionSecondaryDurationMs,
+      ray.lengthMotionSecondaryPhase,
+      0,
+      0,
+      1,
+      ray.hue,
+      ray.saturation / 100,
+      ray.highlightLightness / 100,
+      ray.bodyLightness / 100,
+    ];
+    for (const [index, [side, outer]] of CORNERS.entries()) {
+      vertex[3] = side;
+      vertex[4] = outer;
+      vertex[5] = outer;
+      profile.set(vertex, index * ATTRIBUTE_FLOATS);
+    }
+    packedProfiles.set(ray, profile);
+    return profile;
   }
 
-  function rayBufferData(rays, turnover) {
-    const data = new Float32Array(
-      rays.length * VERTICES_PER_RAY * ATTRIBUTE_FLOATS,
-    );
-    const corners = [
-      [-1, 0],
-      [-1, 1],
-      [1, 1],
-      [-1, 0],
-      [1, 1],
-      [1, 0],
-    ];
+  function packRays(data, rays, turnover) {
     let offset = 0;
     for (const ray of rays) {
-      for (const corner of corners) {
-        writeVertex(data, offset, ray, corner, turnover);
-        offset += ATTRIBUTE_FLOATS;
+      const profile = packedProfile(ray);
+      data.set(profile, offset);
+      const fade = turnover.fadeState(ray);
+      if (fade) {
+        for (let vertex = 0; vertex < VERTICES_PER_RAY; vertex += 1) {
+          const timing = offset + vertex * ATTRIBUTE_FLOATS + 17;
+          data[timing] = fade.mode;
+          data[timing + 1] = fade.startedAtMs;
+          data[timing + 2] = fade.durationMs;
+        }
       }
+      offset += profile.length;
     }
-    return data;
+    return data.subarray(0, offset);
   }
 
   class SyncSunburstWebglRenderer {
@@ -198,6 +210,7 @@
       this.turnover = null;
       this.uniformValues = null;
       this.vertexCount = 0;
+      this.vertexData = new Float32Array(0);
       this.handleContextLost = this.handleContextLost.bind(this);
       this.handleContextRestored = this.handleContextRestored.bind(this);
     }
@@ -277,10 +290,14 @@
       if (!this.gl || !this.resources || this.contextLost) {
         return;
       }
+      const length = this.vertexCount * ATTRIBUTE_FLOATS;
+      if (this.vertexData.length < length) {
+        this.vertexData = new Float32Array(length);
+      }
       this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.resources.buffer);
       this.gl.bufferData(
         this.gl.ARRAY_BUFFER,
-        rayBufferData(rays, turnover),
+        packRays(this.vertexData, rays, turnover),
         this.gl.DYNAMIC_DRAW,
       );
     }

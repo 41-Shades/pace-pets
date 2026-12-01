@@ -154,18 +154,46 @@ describe("Special transition startup audio outcome", () => {
   });
 });
 
+describe("Singularity to Big Bang handoff", () => {
+  it.each(["visible", "state changed", "hidden", "motion stopped"])(
+    "hands off once after Singularity when Big Bang remains eligible (%s)",
+    async (outcome) => {
+      const { calls, controller, documentState, scene, states } =
+        createHarness();
+      let finish;
+      scene.play = () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        });
+      const singularity = controller.playSingularityTransition();
+      controller.updateSpecialTransitionState(
+        states.singularity,
+        states.bigBang,
+      );
+      controller.playPendingSpecialTransition();
+      expect(calls.bigBang).toBe(0);
+      expect(controller.bigBangTransitionPending).toBe(true);
+
+      if (outcome === "state changed") {
+        controller.currentPaceLevel = () => states.on.className;
+        controller.updateSpecialTransitionState(states.bigBang, states.on);
+      } else if (outcome === "hidden") {
+        documentState.hidden = true;
+        controller.settleHiddenSpecialTransitions();
+        documentState.hidden = false;
+      } else if (outcome === "motion stopped") {
+        controller.stopSpecialTransitions();
+      }
+      finish(true);
+      await singularity;
+      controller.playPendingSpecialTransition();
+      expect(calls.bigBang).toBe(outcome === "visible" ? 1 : 0);
+      expect(controller.bigBangTransitionPending).toBe(false);
+    },
+  );
+});
+
 describe("Big Bang transition playback", () => {
-  it("does not start Big Bang while another special transition is active", () => {
-    const { calls, controller, states } = createHarness();
-    controller.singularityTransitionInFlight = true;
-
-    controller.updateSpecialTransitionState(states.on, states.bigBang);
-
-    expect(calls.bigBang).toBe(0);
-    expect(controller.bigBangTransitionPending).toBe(false);
-    expect(controller.bigBangTransitionInFlight).toBe(false);
-  });
-
   it("requests the Big Bang audio timeline when motion is enabled", () => {
     const transitionAudio = {
       playTimeline: vi.fn(() => null),

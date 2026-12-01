@@ -116,7 +116,8 @@
         { length: GLINT_COUNT },
         createGlint.bind(null, seededRandom(0x20260408)),
       );
-      this.startedAtMs = 0;
+      this.startedAtMs = null;
+      this.covered = false;
     }
 
     ensureCanvas() {
@@ -318,19 +319,37 @@
         return;
       }
 
+      this.startedAtMs = performance.now();
+      if (!this.covered) {
+        this.paintAndSchedule(this.startedAtMs);
+      }
+    }
+
+    paintAndSchedule(nowMs) {
       if (!this.ensureCanvas() || !this.context) {
         return;
       }
-
-      this.startedAtMs = performance.now();
-      this.draw(this.startedAtMs);
-
+      this.draw(nowMs);
       if (this.frameId === null) {
         this.frameId = window.requestAnimationFrame(this.scheduleFrame);
       }
     }
 
+    setCovered(covered) {
+      if (this.covered === covered) {
+        return;
+      }
+      this.covered = covered;
+      if (covered) {
+        window.cancelAnimationFrame(this.frameId);
+        this.frameId = null;
+      } else if (this.startedAtMs !== null) {
+        this.paintAndSchedule(performance.now());
+      }
+    }
+
     stop() {
+      this.startedAtMs = null;
       if (this.frameId !== null) {
         window.cancelAnimationFrame(this.frameId);
         this.frameId = null;

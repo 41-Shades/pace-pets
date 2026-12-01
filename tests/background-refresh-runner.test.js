@@ -16,15 +16,16 @@ function deferredPromise() {
 const badgePresentation = {
   setBadge: vi.fn(),
   updateEmptyBadge: vi.fn(),
-  updatePaceBadge: vi.fn(),
+  applyPaceBadge: vi.fn().mockResolvedValue(),
+  preparePaceBadge: vi.fn(),
 };
 const usageData = {
-  appendUsageSnapshot: vi.fn(),
+  prepareUsageSnapshot: vi.fn(),
   clearUsageData: vi.fn(),
   readHistory: vi.fn(),
   readRefreshStatus: vi.fn(),
   writeHistory: vi.fn(),
-  writeRefreshStatus: vi.fn(),
+  writeRefreshStatus: vi.fn().mockResolvedValue(),
 };
 const usageHistory = {
   latestSample: vi.fn(),
@@ -52,6 +53,9 @@ beforeAll(async () => {
   globalThis.PacePetsBackgroundUsageSource = usageSource;
   globalThis.CodexWeeklyUsage = weeklyUsage;
   await importExtensionScript(
+    "collector/extension/background-transition-refresh.js",
+  );
+  await importExtensionScript(
     "collector/extension/background-refresh-runner.js",
   );
   refreshRunner = globalThis.PacePetsBackgroundRefreshRunner;
@@ -65,16 +69,16 @@ beforeEach(async () => {
     history: { historyVersion: 1, samples: [] },
     refreshStatus: null,
   });
-  usageData.writeRefreshStatus.mockImplementation(async (status) => status);
-  usageData.readRefreshStatus.mockResolvedValue(null);
-  usagePermissions.hasChatGptHostPermission.mockResolvedValue(true);
-  usagePermissions.chatGptAccessRequiredError.mockReturnValue(
-    new Error("ChatGPT access is needed before Pace Pets can check usage."),
+  chrome.alarms = { create: vi.fn().mockResolvedValue() };
+  const items = {};
+  chrome.storage.local.get.mockImplementation((_key, done) =>
+    done({ ...items }),
   );
-  badgePresentation.setBadge.mockResolvedValue();
+  chrome.storage.local.set.mockImplementation((values, done) => {
+    Object.assign(items, values);
+    done();
+  });
   badgePresentation.updateEmptyBadge.mockResolvedValue();
-  weeklyUsage.normalizeUsageWithProvider.mockReturnValue({ windows: {} });
-
   await refreshRunner.runClearUsageData();
   vi.clearAllMocks();
 
@@ -108,7 +112,7 @@ describe("PacePetsBackgroundRefreshRunner badge presentation", () => {
 
     expect(usageData.readRefreshStatus).toHaveBeenCalledOnce();
     expect(usageData.readHistory).not.toHaveBeenCalled();
-    expect(badgePresentation.updatePaceBadge).not.toHaveBeenCalled();
+    expect(badgePresentation.preparePaceBadge).not.toHaveBeenCalled();
     expect(badgePresentation.updateEmptyBadge).not.toHaveBeenCalled();
     expect(usageData.writeRefreshStatus).not.toHaveBeenCalled();
   });
@@ -133,9 +137,10 @@ describe("PacePetsBackgroundRefreshRunner badge presentation", () => {
     });
     usageData.readHistory.mockResolvedValue(history);
     usageHistory.latestSample.mockReturnValue(sample);
-    badgePresentation.updatePaceBadge.mockResolvedValue({
+    badgePresentation.preparePaceBadge.mockResolvedValue({
       badgePaceRatio: 0.5,
       presentedAtMs: Date.parse("2026-05-25T12:00:00.000Z"),
+      selection: { needsWrite: false },
       presentedStateKeysByWindow: { weekly: "criticalBehind" },
       windowKey: "weekly",
     });
@@ -144,8 +149,8 @@ describe("PacePetsBackgroundRefreshRunner badge presentation", () => {
 
     expect(state).toMatchObject({ ok: true });
     expect(usageSource.fetchUsageWithProvider).not.toHaveBeenCalled();
-    expect(usageData.appendUsageSnapshot).not.toHaveBeenCalled();
-    expect(badgePresentation.updatePaceBadge).toHaveBeenCalledWith(
+    expect(usageData.prepareUsageSnapshot).not.toHaveBeenCalled();
+    expect(badgePresentation.preparePaceBadge).toHaveBeenCalledWith(
       sample.windows,
       history,
     );
@@ -163,7 +168,7 @@ describe("PacePetsBackgroundRefreshRunner manual cooldown", () => {
   it("allows refresh when clock correction poisons the stored deadline", async () => {
     vi.setSystemTime(new Date("2026-05-25T11:58:00.000Z"));
     const storageKey =
-      globalThis.PacePetsRefreshControl.MANUAL_REFRESH_COOLDOWN_STORAGE_KEY;
+      globalThis.PacePetsRefreshControl.REFRESH_COOLDOWN_STORAGE_KEY;
     chrome.storage.local.get.mockImplementation((_key, done) => {
       done({ [storageKey]: "2026-05-25T13:00:00.000Z" });
     });
@@ -190,9 +195,9 @@ describe("PacePetsBackgroundRefreshRunner usage-data lifecycle", () => {
     usageSource.fetchUsageWithProvider.mockReturnValue(rawUsage.promise);
 
     const refreshPromise = refreshRunner.runScheduledRefresh();
-    for (let turn = 0; turn < 4; turn += 1) {
-      await Promise.resolve();
-    }
+    await vi.waitFor(() =>
+      expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledOnce(),
+    );
     expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledTimes(1);
 
     await refreshRunner.runClearUsageData();
@@ -200,7 +205,7 @@ describe("PacePetsBackgroundRefreshRunner usage-data lifecycle", () => {
     await refreshPromise;
 
     expect(usageData.clearUsageData).toHaveBeenCalledTimes(1);
-    expect(usageData.appendUsageSnapshot).not.toHaveBeenCalled();
+    expect(usageData.prepareUsageSnapshot).not.toHaveBeenCalled();
     expect(usageData.writeRefreshStatus).not.toHaveBeenCalled();
     expect(refreshRunner.currentRefreshState()).toMatchObject({
       ok: false,
@@ -214,34 +219,34 @@ describe("PacePetsBackgroundRefreshRunner usage-data lifecycle", () => {
     usageSource.fetchUsageWithProvider
       .mockReturnValueOnce(preClearUsage.promise)
       .mockReturnValueOnce(postClearUsage.promise);
-    usageData.appendUsageSnapshot.mockResolvedValue({
+    usageData.prepareUsageSnapshot.mockResolvedValue({
       history: { samples: [{ id: "post-clear" }] },
       sample: { id: "post-clear", windows: {} },
       stored: true,
       checkedAt: "2026-05-25T12:00:00.000Z",
     });
-    badgePresentation.updatePaceBadge.mockResolvedValue({
+    badgePresentation.preparePaceBadge.mockResolvedValue({
       badgePaceRatio: 1,
       presentedAtMs: Date.parse("2026-05-25T12:00:00.000Z"),
+      selection: { needsWrite: false },
       presentedStateKeysByWindow: {},
       windowKey: "fiveHour",
     });
-    chrome.storage.local.get.mockImplementation((_key, done) => done({}));
-    chrome.storage.local.set.mockImplementation((_items, done) => done());
-
     const preClearRefresh = refreshRunner.runScheduledRefresh();
-    for (let turn = 0; turn < 4; turn += 1) {
-      await Promise.resolve();
-    }
+    await vi.waitFor(() =>
+      expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledOnce(),
+    );
     await refreshRunner.runClearUsageData();
 
     expect(refreshRunner.scheduledRefreshActive()).toBe(false);
+    await expect(refreshRunner.runManualRefresh()).resolves.toHaveProperty(
+      "cooldownRemainingMs",
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
     const postClearRefresh = refreshRunner.runManualRefresh();
-    for (let turn = 0; turn < 8; turn += 1) {
-      await Promise.resolve();
-    }
-    expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledTimes(2);
-    expect(chrome.storage.local.set).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(usageSource.fetchUsageWithProvider).toHaveBeenCalledTimes(2),
+    );
 
     preClearUsage.resolve({ usage: "stale" });
     await preClearRefresh;
@@ -249,7 +254,7 @@ describe("PacePetsBackgroundRefreshRunner usage-data lifecycle", () => {
 
     postClearUsage.resolve({ usage: "current" });
     await expect(postClearRefresh).resolves.toMatchObject({ ok: true });
-    expect(usageData.appendUsageSnapshot).toHaveBeenCalledTimes(1);
+    expect(usageData.prepareUsageSnapshot).toHaveBeenCalledTimes(1);
     expect(refreshRunner.scheduledRefreshActive()).toBe(false);
   });
 
@@ -274,8 +279,8 @@ describe("PacePetsBackgroundRefreshRunner usage-data lifecycle", () => {
         message: "ChatGPT usage check timed out.",
       }),
     );
-    expect(usageData.appendUsageSnapshot).not.toHaveBeenCalled();
-    expect(badgePresentation.updatePaceBadge).not.toHaveBeenCalled();
+    expect(usageData.prepareUsageSnapshot).not.toHaveBeenCalled();
+    expect(badgePresentation.preparePaceBadge).not.toHaveBeenCalled();
     expect(badgePresentation.setBadge).toHaveBeenCalledWith(
       "!",
       "#b42318",
@@ -337,15 +342,16 @@ describe("PacePetsBackgroundRefreshRunner held states", () => {
       refreshedAt: "2026-05-25T11:59:00.000Z",
     });
     usageSource.fetchUsageWithProvider.mockResolvedValue({});
-    usageData.appendUsageSnapshot.mockResolvedValue({
+    usageData.prepareUsageSnapshot.mockResolvedValue({
       checkedAt: "2026-05-25T12:00:00.000Z",
       history: { samples: [sample] },
       sample,
       stored: true,
     });
-    badgePresentation.updatePaceBadge.mockResolvedValue({
+    badgePresentation.preparePaceBadge.mockResolvedValue({
       badgePaceRatio: 0,
       presentedAtMs: Date.parse("2026-05-25T12:00:30.000Z"),
+      selection: { needsWrite: false },
       presentedStateKeysByWindow: { weekly: "singularity" },
       windowKey: "weekly",
     });

@@ -17,7 +17,9 @@
       motionDisabled = false,
       onCanvasCoverEnd = null,
       onCanvasCoverStart = null,
+      onDashboardVisible = null,
     } = {}) {
+      this.onDashboardVisible = onDashboardVisible;
       this.backgroundCovered = false;
       this.backgroundRestored = false;
       this.done = null;
@@ -65,8 +67,20 @@
       }
 
       this.restoreBackground();
-      document.body.classList.remove(HIDDEN_CLASS);
       document.body.classList.add(REVEAL_CLASS);
+      this.uncoverDashboard();
+    }
+
+    uncoverDashboard() {
+      if (!document.body.classList.contains(HIDDEN_CLASS)) {
+        return;
+      }
+      document.body.classList.remove(HIDDEN_CLASS);
+      try {
+        this.onDashboardVisible?.();
+      } catch (error) {
+        console.warn("Pace Pets Big Bang dashboard reveal failed:", error);
+      }
     }
 
     coverBackground() {
@@ -104,7 +118,8 @@
       this.scene?.stop();
       this.scene = null;
       this.restoreBackground();
-      document.body.classList.remove(ACTIVE_CLASS, HIDDEN_CLASS, REVEAL_CLASS);
+      document.body.classList.remove(ACTIVE_CLASS, REVEAL_CLASS);
+      this.uncoverDashboard();
       this.resolveDone?.(completed);
       this.resolveDone = null;
     }

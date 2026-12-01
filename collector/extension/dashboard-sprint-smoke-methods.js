@@ -47,12 +47,6 @@
     return range[0] + (range[1] - range[0]) * progress;
   }
 
-  function interpolateIntegerRange(baseRange, targetRange, progress) {
-    return baseRange.map((value, index) =>
-      Math.round(value + (targetRange[index] - value) * progress),
-    );
-  }
-
   function millisecondsString(value) {
     return `${Math.round(value)}ms`;
   }
@@ -142,7 +136,11 @@
       );
     },
 
-    applySprintSmokePuffVariation(puff, base, intensity = 0) {
+    applySprintSmokePuffVariation(
+      puff,
+      base,
+      { baseIntensity: intensity, smokeDriftXScale },
+    ) {
       const sprint = DATA.SPRINT_INTENSITY;
       const variation = DATA.SPRINT_SMOKE_VARIATION;
       const blur =
@@ -151,8 +149,7 @@
       const duration =
         base.duration *
         interpolate(sprint.SMOKE_DURATION_SCALE_RANGE, intensity);
-      const driftX =
-        base.driftX * interpolate(sprint.SMOKE_DRIFT_X_SCALE_RANGE, intensity);
+      const driftX = base.driftX * smokeDriftXScale;
       const driftY =
         base.driftY * interpolate(sprint.SMOKE_DRIFT_Y_SCALE_RANGE, intensity);
       const endScale =
@@ -215,11 +212,7 @@
         const base = baseVariablesForPuff(puff);
         const applyVariation = () => {
           if (state.isActive) {
-            this.applySprintSmokePuffVariation(
-              puff,
-              base,
-              state.sprintIntensity,
-            );
+            this.applySprintSmokePuffVariation(puff, base, state.motion);
           }
         };
         const handleIteration = () => {
@@ -255,7 +248,7 @@
       state.speedBumpTimer = window.setTimeout(() => {
         state.speedBumpTimer = null;
         this.runSprintSpeedBump(container, state);
-      }, this.randomIntegerInRange(state.speedBumpDelayRangeMs));
+      }, this.randomIntegerInRange(state.motion.speedBumpDelayRangeMs));
     },
 
     runSprintSpeedBump(container, state) {
@@ -274,7 +267,8 @@
     },
 
     applySprintSmokeIntensity(container, state, paceRatio) {
-      const intensity = SPRINT_INTENSITY.intensityForRatio(paceRatio);
+      const motion = SPRINT_INTENSITY.motionForRatio(paceRatio);
+      const intensity = motion.baseIntensity;
       const sprint = DATA.SPRINT_INTENSITY;
       const baseBounceDurationMs = cssNumber(
         container,
@@ -282,18 +276,12 @@
         640,
       );
       const bounceDurationMs =
-        baseBounceDurationMs *
-        interpolate(sprint.BOUNCE_DURATION_SCALE_RANGE, intensity);
+        baseBounceDurationMs * motion.bounceDurationScale;
 
       state.paceRatio = Number.isFinite(Number(paceRatio))
         ? Number(paceRatio)
         : null;
-      state.sprintIntensity = intensity;
-      state.speedBumpDelayRangeMs = interpolateIntegerRange(
-        DATA.SPRINT_SPEED_BUMP_DELAY_RANGE_MS,
-        sprint.SPEED_BUMP_DELAY_RANGE_MS,
-        intensity,
-      );
+      state.motion = motion;
       state.speedBumpDurationMs = Math.round(
         DATA.SPRINT_SPEED_BUMP_DURATION_MS +
           (sprint.SPEED_BUMP_DURATION_MS - DATA.SPRINT_SPEED_BUMP_DURATION_MS) *
@@ -301,10 +289,6 @@
       );
       const speedBumpDropScale = interpolate(
         sprint.SPEED_BUMP_DROP_SCALE_RANGE,
-        intensity,
-      );
-      const speedBumpLiftScale = interpolate(
-        sprint.SPEED_BUMP_LIFT_SCALE_RANGE,
         intensity,
       );
       const speedBumpTiltScale = interpolate(
@@ -327,7 +311,7 @@
       setSprintSpeedBumpTransformVariables(
         container,
         speedBumpDropScale,
-        speedBumpLiftScale,
+        motion.speedBumpLiftScale,
         speedBumpTiltScale,
       );
       state.applyPuffVariations?.();
@@ -338,6 +322,12 @@
       const state = this.sprintSmokeEffectStates?.get(container);
       if (state) {
         this.applySprintSmokeIntensity(container, state, paceRatio);
+        if (
+          state.speedBumpTimer === null &&
+          state.speedBumpSettleTimer === null
+        ) {
+          this.scheduleSprintSpeedBump(container, state);
+        }
       }
     },
 
@@ -348,11 +338,9 @@
         cleanups: [],
         isActive: true,
         paceRatio: null,
-        speedBumpDelayRangeMs: DATA.SPRINT_SPEED_BUMP_DELAY_RANGE_MS,
         speedBumpDurationMs: DATA.SPRINT_SPEED_BUMP_DURATION_MS,
         speedBumpSettleTimer: null,
         speedBumpTimer: null,
-        sprintIntensity: 0,
       };
 
       this.clearSprintSmokeEffectClasses(container);
@@ -362,9 +350,7 @@
       this.setSprintBounceProfile(container, state);
       this.setSprintSmokeProfile(container);
       this.startSprintSmokePuffVariation(layer, state);
-      this.applySprintSmokeIntensity(container, state, null);
       this.scheduleSprintBounceProfile(container, state);
-      this.scheduleSprintSpeedBump(container, state);
 
       this.paceIconEffectCleanups.set(container, () => {
         state.isActive = false;

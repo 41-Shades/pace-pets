@@ -53,6 +53,25 @@ describe("PacePetsPreviewControl", () => {
     });
   });
 
+  it.each([7, 25, 100])(
+    "shows the requested sprint pace %s in a bounded preview window",
+    (ratio) => {
+      const preview =
+        globalThis.PacePetsPreviewControl.forcedPreviewWindowForState(
+          "wellAhead",
+          {
+            atMs: AT_MS,
+            durationMinutes: DURATION_MINUTES,
+            sprintIntensityPreview: ratio.toFixed(2),
+          },
+        );
+
+      expect(
+        globalThis.PacePetsLogic.paceRatioForWindow(preview.windowData, AT_MS),
+      ).toBeCloseTo(ratio, 10);
+    },
+  );
+
   it("applies splat percent previews", () => {
     const preview = globalThis.PacePetsPreviewControl;
 

@@ -224,7 +224,7 @@ describe("Perfect Sync retained WebGL rendering", () => {
       { console: { warn: vi.fn() } },
     );
     const rays = context.PacePetsDashboardSyncSunburstRays.create();
-    const turnover = { fadeState: () => null };
+    const turnover = { fadeState: vi.fn(() => null) };
     const callbacks = {
       onContextLost: vi.fn(),
       onContextRestored: vi.fn(),
@@ -244,6 +244,7 @@ describe("Perfect Sync retained WebGL rendering", () => {
 
     renderer.resize({ pixelRatio: 2, radius: 300 }, { x: 400, y: 300 });
     renderer.uploadRays(rays, turnover);
+    expect(turnover.fadeState).toHaveBeenCalledTimes(rays.length);
     renderer.render(settledFrame(31000));
     renderer.render(settledFrame(31033));
 
@@ -274,6 +275,10 @@ describe("Perfect Sync retained WebGL rendering", () => {
     expect(gl.uniform1f).toHaveBeenCalledTimes(13);
     expect(gl.useProgram).toHaveBeenCalledTimes(2);
 
+    renderer.uploadRays(rays.slice(1), turnover);
+    const uploaded = gl.bufferData.mock.calls.map((call) => call[1]);
+    expect(uploaded.at(-1).buffer).toBe(uploaded[0].buffer);
+    expect(uploaded.at(-1).length).toBe((rays.length - 1) * 6 * 24);
     renderer.destroy();
     expect(gl.deleteBuffer).toHaveBeenCalledTimes(1);
     expect(gl.deleteProgram).toHaveBeenCalledTimes(1);

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -27,7 +28,13 @@ describe("Big Bang WebGL rendering", () => {
   });
 
   it("gates expensive shader families only at exact zero boundaries", () => {
-    const source = extensionSource("dashboard-big-bang-webgl-shaders.js");
+    const context = vm.createContext({});
+    vm.runInContext(
+      extensionSource("dashboard-big-bang-webgl-shaders.js"),
+      context,
+    );
+    const source =
+      context.PacePetsDashboardBigBangWebglShaders.FRAGMENT_SHADER_SOURCE;
 
     expect(source).toContain("if (localSeconds > 0.04 && localSeconds < 2.72)");
     expect(source).toContain("if (localSeconds > 1.86 && localSeconds < 4.55)");

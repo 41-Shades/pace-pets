@@ -11,6 +11,14 @@ const methodsSource = fs.readFileSync(
   "utf8",
 );
 
+const motionSource = fs.readFileSync(
+  new URL(
+    "../collector/extension/dashboard-reset-exhausted-arm-motion.js",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
 function createTimerController() {
   let nextId = 1;
   const timers = new Map();
@@ -69,13 +77,7 @@ function createHarness({ splatCurrent = false } = {}) {
         splat: { className: "pace-splat", key: "splat" },
       },
     },
-    PacePetsResetExhaustedArmMotion: {
-      DURATION_MS: 10_900,
-      REST_PATH: "REST",
-      pathAtProgress(progress) {
-        return `P${progress}`;
-      },
-    },
+    performance: { now: () => 0 },
     PacePetsResetExhaustedFigure: {
       createFigure() {
         return {
@@ -114,6 +116,7 @@ function createHarness({ splatCurrent = false } = {}) {
       },
     },
   });
+  vm.runInContext(motionSource, context);
   vm.runInContext(methodsSource, context);
 
   const card = {
@@ -171,8 +174,36 @@ describe("exhausted man developer preview", () => {
     timerController.runTimer(sequenceTimer);
     timerController.runFrame(app.resetExhaustedArmAnimationFrame);
 
-    expect(armPath.attributes).toContainEqual(["d", "REST"]);
-    expect(armPath.attributes).toContainEqual(["d", "P0"]);
+    const restPath = "M 286 132 L 241 195 L 206.8 214.8";
+    const raisedPath = "M 286 132 L 238.3 134.7 L 187.9 112.2";
+    expect(armPath.attributes).toEqual([["d", restPath]]);
+    expect(app.resetExhaustedArmAnimationFrame).toBeNull();
+
+    timerController.runTimer(app.resetExhaustedSequenceStartTimer);
+    timerController.runFrame(app.resetExhaustedArmAnimationFrame, 5000);
+    expect(armPath.attributes.at(-1)[1]).not.toBe(restPath);
+    timerController.runFrame(app.resetExhaustedArmAnimationFrame, 6200);
+    expect(armPath.attributes.at(-1)).toEqual(["d", raisedPath]);
+    expect(app.resetExhaustedArmAnimationFrame).toBeNull();
+
+    timerController.runTimer(app.resetExhaustedSequenceStartTimer);
+    timerController.runFrame(app.resetExhaustedArmAnimationFrame, 10_000);
+    expect(armPath.attributes.at(-1)).toEqual(["d", restPath]);
+    expect(app.resetExhaustedArmAnimationFrame).toBeNull();
+    expect(app.resetExhaustedSequenceStartTimer).toBeNull();
+  });
+
+  it("cancels the pending arm wake when the preview is hidden", () => {
+    const { app, armPath, timerController } = createHarness();
+    app.renderResetExhaustedPreview();
+    timerController.runTimer(app.resetExhaustedSequenceStartTimer);
+    timerController.runFrame(app.resetExhaustedArmAnimationFrame);
+    const hold = app.resetExhaustedSequenceStartTimer;
+    expect(timerController.activeTimer(hold)).toBe(true);
+    app.hideResetExhaustedPreview();
+    expect(timerController.activeTimer(hold)).toBe(false);
+    expect(app.resetExhaustedArmAnimationFrame).toBeNull();
+    expect(armPath.attributes).toHaveLength(1);
   });
 
   it("restarts the full dev preview sequence on the bounded repeat timer", () => {

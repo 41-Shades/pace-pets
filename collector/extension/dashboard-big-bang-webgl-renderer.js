@@ -246,6 +246,7 @@
   }
 
   root.PacePetsDashboardBigBangWebglRenderer = Object.freeze({
+    END_MS: START_MS + SHADERS.END_SECONDS * 1000,
     create: (options) => new BigBangWebglRenderer(options),
   });
 })(globalThis);

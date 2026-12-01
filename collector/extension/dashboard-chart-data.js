@@ -69,16 +69,19 @@
     }).format(date);
   }
 
-  function chartWindowBounds(windowData) {
-    return PACE_LOGIC.resetWindowBounds(windowData);
+  function chartWindowBounds(windowData, firstPointMs) {
+    const bounds = PACE_LOGIC.resetWindowBounds(windowData);
+    return bounds && Number.isFinite(firstPointMs)
+      ? { ...bounds, min: Math.min(bounds.min, firstPointMs) }
+      : bounds;
   }
 
   function resetWindowSamples(history, windowKey, windowData) {
     return PACE_LOGIC.resetWindowSamples(history, windowKey, windowData);
   }
 
-  function livePaceChartPoint(latestSample, windowData, atMs) {
-    const bounds = chartWindowBounds(windowData);
+  function livePaceChartPoint(latestSample, windowData, atMs, firstPointMs) {
+    const bounds = chartWindowBounds(windowData, firstPointMs);
     const latestMs = PACE_LOGIC.dateMs(latestSample?.collectedAt);
     if (
       !bounds ||
@@ -118,7 +121,12 @@
     atMs,
   ) {
     const points = Array.isArray(historicalPoints) ? historicalPoints : [];
-    const livePoint = livePaceChartPoint(latestSample, windowData, atMs);
+    const livePoint = livePaceChartPoint(
+      latestSample,
+      windowData,
+      atMs,
+      points[0]?.x,
+    );
     return livePoint ? points.concat(livePoint) : points.slice();
   }
 

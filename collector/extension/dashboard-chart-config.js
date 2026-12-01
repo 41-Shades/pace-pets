@@ -10,9 +10,9 @@
 
   const DEFAULT_CHART_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-  function chartWindowRange(windowData, atMs) {
+  function chartWindowRange(windowData, atMs, firstPointMs) {
     return (
-      CHART_DATA.chartWindowBounds(windowData) || {
+      CHART_DATA.chartWindowBounds(windowData, firstPointMs) || {
         min: atMs - DEFAULT_CHART_WINDOW_MS,
         max: atMs,
       }
@@ -70,7 +70,7 @@
     };
   }
 
-  function baseOptions(windowData, colors, yBounds, atMs) {
+  function baseOptions(xBounds, colors, yBounds) {
     return {
       animation: false,
       interaction: { axis: "x", intersect: false, mode: "nearest" },
@@ -78,7 +78,7 @@
       normalized: true,
       plugins: { legend: { display: false } },
       scales: {
-        x: xScaleOptions(chartWindowRange(windowData, atMs)),
+        x: xScaleOptions(xBounds),
         y: yScaleOptions(yBounds, colors),
       },
     };
@@ -92,7 +92,11 @@
   ) {
     const colors = CHART_DATA.chartColors();
     const yBounds = CHART_DATA.ratioChartBounds(points);
-    const options = baseOptions(windowData, colors, yBounds, atMs);
+    const options = baseOptions(
+      chartWindowRange(windowData, atMs, points[0]?.x),
+      colors,
+      yBounds,
+    );
     options.plugins.tooltip = { enabled: false };
     if (typeof onInspectPoint === "function") {
       options.onHover = chartInspectionHandler(onInspectPoint);
@@ -109,7 +113,11 @@
   function emptyUsageChartConfig(windowData, atMs = Date.now()) {
     const colors = CHART_DATA.chartColors();
     const yBounds = CHART_DATA.ratioChartBounds([]);
-    const options = baseOptions(windowData, colors, yBounds, atMs);
+    const options = baseOptions(
+      chartWindowRange(windowData, atMs),
+      colors,
+      yBounds,
+    );
     options.plugins.tooltip = { enabled: false };
     return {
       type: "line",

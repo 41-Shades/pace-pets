@@ -12,6 +12,8 @@
   const USAGE_PROVIDER = root.CodexWeeklyUsage?.DEFAULT_USAGE_PROVIDER;
   const USAGE_SOURCE = root.PacePetsBackgroundUsageSource;
   const WEEKLY_USAGE = root.CodexWeeklyUsage;
+  const SCHEDULE = root.PacePetsRefreshSchedule;
+  const TRANSITION = root.PacePetsBackgroundTransitionRefresh;
   const REQUIRED_DEPENDENCIES = Object.freeze([
     BADGE_PRESENTATION,
     EXTENSION_STORAGE,
@@ -19,6 +21,8 @@
     PRODUCT_METADATA,
     REFRESH_CONTROL,
     REFRESH_STATUS,
+    SCHEDULE,
+    TRANSITION,
     USAGE_HISTORY,
     USAGE_PERMISSIONS,
     USAGE_PROVIDER,
@@ -31,11 +35,9 @@
     );
   }
 
-  const MANUAL_REFRESH_COOLDOWN_STORAGE_KEY =
-    REFRESH_CONTROL.MANUAL_REFRESH_COOLDOWN_STORAGE_KEY;
+  const COOLDOWN_KEY = REFRESH_CONTROL.REFRESH_COOLDOWN_STORAGE_KEY;
   let lastRefreshState = REFRESH_STATUS.initialState();
   let scheduledRefresh = null;
-  let manualRefreshCooldownUntilMs = 0;
   let usageDataGeneration = 0;
 
   function currentRefreshState() {
@@ -48,14 +50,6 @@
 
   function isCurrentUsageDataGeneration(generation) {
     return generation === usageDataGeneration;
-  }
-
-  async function persistRefreshStatus(usageData, refreshState) {
-    try {
-      await usageData.writeRefreshStatus(refreshState);
-    } catch (error) {
-      console.warn("Could not store Codex usage refresh status:", error);
-    }
   }
 
   async function priorRefreshStatus(usageData, fallback = lastRefreshState) {
@@ -73,7 +67,6 @@
 
   async function updatePaceBadgeFromHistory({
     clearWhenEmpty = false,
-    persistPresentation = true,
     refreshStatus = null,
   } = {}) {
     return USAGE_HISTORY.runUsageDataTransaction(async (usageData) => {
@@ -92,10 +85,11 @@
         return;
       }
 
-      const badgeState = await BADGE_PRESENTATION.updatePaceBadge(
+      const badgeState = await BADGE_PRESENTATION.preparePaceBadge(
         sample.windows,
         history,
       );
+      await BADGE_PRESENTATION.applyPaceBadge(badgeState);
       const presentationState = REFRESH_STATUS.statusWithBadgePresentation(
         previousStatus,
         {
@@ -110,24 +104,20 @@
         },
       );
 
-      if (!persistPresentation || !presentationState) {
+      if (!presentationState) {
         return;
       }
 
+      await usageData.writeRefreshStatus(presentationState);
       lastRefreshState = {
         ...presentationState,
         badgeWindowKey: badgeState.windowKey,
         badgePaceRatio: badgeState.badgePaceRatio,
       };
-      await persistRefreshStatus(usageData, lastRefreshState);
     });
   }
 
   async function refreshUsage(refreshGeneration) {
-    if (!(await USAGE_PERMISSIONS.hasChatGptHostPermission())) {
-      throw USAGE_PERMISSIONS.chatGptAccessRequiredError();
-    }
-
     const rawUsage = await USAGE_SOURCE.fetchUsageWithProvider(USAGE_PROVIDER);
     const payload = WEEKLY_USAGE.normalizeUsageWithProvider(
       rawUsage,
@@ -139,22 +129,18 @@
         return lastRefreshState;
       }
 
-      const { history, sample, stored, checkedAt } =
-        await usageData.appendUsageSnapshot(payload);
-      if (!isCurrentUsageDataGeneration(refreshGeneration)) {
-        return lastRefreshState;
-      }
-
-      const badgeState = await BADGE_PRESENTATION.updatePaceBadge(
+      const { history, historyChanged, sample, stored, checkedAt } =
+        await usageData.prepareUsageSnapshot(payload);
+      const badgeState = await BADGE_PRESENTATION.preparePaceBadge(
         sample.windows,
         history,
       );
+      const previousStatus = await priorRefreshStatus(usageData);
       if (!isCurrentUsageDataGeneration(refreshGeneration)) {
         return lastRefreshState;
       }
 
-      const previousStatus = await priorRefreshStatus(usageData);
-      lastRefreshState = REFRESH_STATUS.successState({
+      const success = REFRESH_STATUS.successState({
         badgePaceRatio: badgeState.badgePaceRatio,
         badgeWindowKey: badgeState.windowKey,
         heldZeroStates: evolvedHeldZeroStates(
@@ -167,7 +153,21 @@
         stored,
         windows: sample.windows,
       });
-      await persistRefreshStatus(usageData, lastRefreshState);
+      await usageData.writeRefreshStatus(success, {
+        history: historyChanged ? history : undefined,
+        badgeWindowKey: badgeState.selection.needsWrite
+          ? badgeState.selection.windowKey
+          : undefined,
+      });
+      if (!isCurrentUsageDataGeneration(refreshGeneration)) {
+        return lastRefreshState;
+      }
+      lastRefreshState = success;
+      await BADGE_PRESENTATION.applyPaceBadge(badgeState, {
+        selectionPersisted: true,
+      }).catch((error) => {
+        console.warn("Could not update the Pace Pets badge:", error);
+      });
       return lastRefreshState;
     });
   }
@@ -182,7 +182,14 @@
       lastRefreshState = REFRESH_STATUS.failureState(error, {
         heldZeroStates: previousStatus?.heldZeroStates,
       });
-      await persistRefreshStatus(usageData, lastRefreshState);
+      await usageData
+        .writeRefreshStatus(lastRefreshState)
+        .catch((writeError) => {
+          console.warn(
+            "Could not store Codex usage refresh failure:",
+            writeError,
+          );
+        });
       await BADGE_PRESENTATION.setBadge(
         "!",
         "#b42318",
@@ -192,28 +199,71 @@
     });
   }
 
-  function runScheduledRefresh() {
+  async function scheduleUsageRefreshAt(when) {
+    try {
+      await chrome.alarms.create(SCHEDULE.USAGE_REFRESH_ALARM_NAME, {
+        when,
+        periodInMinutes: SCHEDULE.USAGE_REFRESH_PERIOD_MINUTES,
+      });
+    } catch (error) {
+      console.warn("Could not schedule the next Codex usage check:", error);
+    }
+  }
+
+  async function checkUsage(refreshGeneration) {
+    if (!(await USAGE_PERMISSIONS.hasChatGptHostPermission())) {
+      if (isCurrentUsageDataGeneration(refreshGeneration)) {
+        await updatePaceBadgeFromHistory();
+      }
+      return { state: lastRefreshState };
+    }
+
+    const items = await EXTENSION_STORAGE.getLocal(COOLDOWN_KEY);
+    if (!isCurrentUsageDataGeneration(refreshGeneration)) {
+      return { state: lastRefreshState };
+    }
+
+    const startedAtMs = Date.now();
+    const retryAt = REFRESH_CONTROL.refreshCooldownUntilMs(
+      items[COOLDOWN_KEY],
+      startedAtMs,
+    );
+    if (retryAt) {
+      return { state: lastRefreshState, retryAt };
+    }
+
+    await EXTENSION_STORAGE.setLocal({
+      [COOLDOWN_KEY]: new Date(
+        startedAtMs + SCHEDULE.MIN_USAGE_REFRESH_INTERVAL_MS,
+      ).toISOString(),
+    });
+    if (!isCurrentUsageDataGeneration(refreshGeneration)) {
+      return { state: lastRefreshState };
+    }
+
+    let state;
+    try {
+      state = await refreshUsage(refreshGeneration);
+    } finally {
+      if (isCurrentUsageDataGeneration(refreshGeneration)) {
+        await scheduleUsageRefreshAt(
+          TRANSITION.nextUsageRefreshAt(state?.windows, startedAtMs),
+        );
+      }
+    }
+    return { state };
+  }
+
+  function runRefresh() {
     const refreshGeneration = usageDataGeneration;
     if (scheduledRefresh?.generation === refreshGeneration) {
       return scheduledRefresh.promise;
     }
 
-    const refreshPromise = USAGE_PERMISSIONS.hasChatGptHostPermission()
-      .then(async (hasPermission) => {
-        if (hasPermission) {
-          return refreshUsage(refreshGeneration);
-        }
-        if (isCurrentUsageDataGeneration(refreshGeneration)) {
-          await updatePaceBadgeFromHistory();
-        }
-        return lastRefreshState;
-      })
-      .catch((error) => {
-        if (!isCurrentUsageDataGeneration(refreshGeneration)) {
-          return lastRefreshState;
-        }
+    const refreshPromise = checkUsage(refreshGeneration)
+      .catch(async (error) => {
         console.warn("Codex usage refresh failed:", error);
-        return recordRefreshFailure(error, refreshGeneration).catch(() => {});
+        return { state: await recordRefreshFailure(error, refreshGeneration) };
       })
       .finally(() => {
         if (scheduledRefresh?.promise === refreshPromise) {
@@ -228,83 +278,36 @@
     return refreshPromise;
   }
 
-  async function readManualRefreshCooldownUntilMs() {
-    try {
-      const items = await EXTENSION_STORAGE.getLocal(
-        MANUAL_REFRESH_COOLDOWN_STORAGE_KEY,
-      );
-      return REFRESH_CONTROL.manualRefreshCooldownUntilMs(
-        items[MANUAL_REFRESH_COOLDOWN_STORAGE_KEY],
-      );
-    } catch (error) {
-      console.warn(
-        "Could not read Codex usage manual refresh cooldown:",
-        error,
-      );
-      return manualRefreshCooldownUntilMs;
+  async function runScheduledRefresh() {
+    const generation = usageDataGeneration;
+    const { state, retryAt } = await runRefresh();
+    if (retryAt && isCurrentUsageDataGeneration(generation)) {
+      await scheduleUsageRefreshAt(retryAt);
     }
-  }
-
-  async function persistManualRefreshCooldownUntilMs(cooldownUntilMs) {
-    manualRefreshCooldownUntilMs =
-      REFRESH_CONTROL.manualRefreshCooldownUntilMs(cooldownUntilMs);
-    const storedValue = REFRESH_CONTROL.manualRefreshCooldownStorageValue(
-      manualRefreshCooldownUntilMs,
-    );
-
-    try {
-      if (storedValue) {
-        await EXTENSION_STORAGE.setLocal({
-          [MANUAL_REFRESH_COOLDOWN_STORAGE_KEY]: storedValue,
-        });
-        return;
-      }
-
-      await EXTENSION_STORAGE.removeLocal(MANUAL_REFRESH_COOLDOWN_STORAGE_KEY);
-    } catch (error) {
-      console.warn(
-        "Could not store Codex usage manual refresh cooldown:",
-        error,
-      );
-    }
-  }
-
-  async function manualRefreshCooldownRemainingMs() {
-    manualRefreshCooldownUntilMs = Math.max(
-      manualRefreshCooldownUntilMs,
-      await readManualRefreshCooldownUntilMs(),
-    );
-    return REFRESH_CONTROL.cooldownRemainingMs(manualRefreshCooldownUntilMs);
+    return state;
   }
 
   async function runManualRefresh() {
-    const refreshGeneration = usageDataGeneration;
-    if (!(await USAGE_PERMISSIONS.hasChatGptHostPermission())) {
-      const refreshState = await recordRefreshFailure(
+    const generation = usageDataGeneration;
+    const permitted = await USAGE_PERMISSIONS.hasChatGptHostPermission();
+    if (!isCurrentUsageDataGeneration(generation)) {
+      return REFRESH_CONTROL.refreshNowResponse(lastRefreshState);
+    }
+    if (!permitted) {
+      const state = await recordRefreshFailure(
         USAGE_PERMISSIONS.chatGptAccessRequiredError(),
-        refreshGeneration,
+        generation,
       );
-      return REFRESH_CONTROL.refreshNowResponse(refreshState);
+      return REFRESH_CONTROL.refreshNowResponse(state);
     }
 
-    const remainingMs = await manualRefreshCooldownRemainingMs();
-    if (!isCurrentUsageDataGeneration(refreshGeneration)) {
-      return REFRESH_CONTROL.refreshNowResponse(lastRefreshState);
-    }
-    if (remainingMs > 0) {
-      return REFRESH_CONTROL.manualRefreshCooldownResponse(
-        lastRefreshState,
-        remainingMs,
-      );
-    }
-
-    await persistManualRefreshCooldownUntilMs(
-      Date.now() + REFRESH_CONTROL.MANUAL_REFRESH_COOLDOWN_MS,
-    );
-    if (!isCurrentUsageDataGeneration(refreshGeneration)) {
-      return REFRESH_CONTROL.refreshNowResponse(lastRefreshState);
-    }
-    return runScheduledRefresh().then(REFRESH_CONTROL.refreshNowResponse);
+    const { state, retryAt } = await runRefresh();
+    return retryAt
+      ? REFRESH_CONTROL.manualRefreshCooldownResponse(
+          state,
+          Math.max(0, retryAt - Date.now()),
+        )
+      : REFRESH_CONTROL.refreshNowResponse(state);
   }
 
   function runClearUsageData() {

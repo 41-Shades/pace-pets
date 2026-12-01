@@ -6,8 +6,7 @@
   const PACE_STATE_GROUPS = PacePetsLogic.PACE_STATE_GROUPS_BY_KEY;
   const THEME_ASSETS = globalThis.CodexThemeAssets;
   const BRAKE_INTENSITY = globalThis.PacePetsBrakeIntensity;
-  const SPRINT_INTENSITY = globalThis.PacePetsSprintIntensity;
-  if (!BRAKE_INTENSITY || !SPRINT_INTENSITY || !THEME_ASSETS) {
+  if (!BRAKE_INTENSITY || !THEME_ASSETS) {
     throw new Error(
       "Intensity controls and theme assets must load before dashboard-pace-data.js.",
     );
@@ -101,22 +100,16 @@
     SLOW_WOBBLE_DURATION_MS: 1150,
     SLOW_WOBBLE_EXTREME_CHANCE: 0.15,
     SPRINT_INTENSITY: Object.freeze({
-      BOUNCE_DURATION_SCALE_RANGE: Object.freeze([1, 0.5]),
-      RATIO_RANGE: SPRINT_INTENSITY.RATIO_RANGE,
-      SMOKE_DRIFT_X_SCALE_RANGE: Object.freeze([1, 2.2]),
       SMOKE_DRIFT_Y_SCALE_RANGE: Object.freeze([1, 1.55]),
       SMOKE_DURATION_SCALE_RANGE: Object.freeze([1, 0.58]),
       SMOKE_END_SCALE_BONUS_RANGE: Object.freeze([0, 0.28]),
       SMOKE_MID_OPACITY_BONUS_RANGE: Object.freeze([0, 0.14]),
       SMOKE_PEAK_OPACITY_BONUS_RANGE: Object.freeze([0, 0.08]),
-      SPEED_BUMP_DELAY_RANGE_MS: Object.freeze([2400, 4600]),
       SPEED_BUMP_DROP_SCALE_RANGE: Object.freeze([1, 1.45]),
       SPEED_BUMP_DURATION_MS: 520,
-      SPEED_BUMP_LIFT_SCALE_RANGE: Object.freeze([1, 2.7]),
       SPEED_BUMP_TILT_SCALE_RANGE: Object.freeze([1, 1.25]),
     }),
     SPRINT_BOUNCE_PROFILE_DELAY_RANGE_MS: Object.freeze([700, 1500]),
-    SPRINT_SPEED_BUMP_DELAY_RANGE_MS: Object.freeze([8000, 12000]),
     SPRINT_SPEED_BUMP_DURATION_MS: 920,
     SPRINT_SMOKE_VARIATION: Object.freeze({
       BLUR_JITTER_CENTIPX: Object.freeze([-4, 4]),

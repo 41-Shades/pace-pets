@@ -18,6 +18,8 @@
 
   const TWO_PI = Math.PI * 2;
   const SEED_SPARKLE_MS = 720;
+  const BLOOM_START_MS = 900;
+  const BLOOM_DURATION_MS = 5200;
   const DRAW_OPENING_EJECTA = false;
   const DRAW_REALLY_BIG_BANG_EXPANSION = false;
   const DRAW_LEGACY_AFTERGLOW = false;
@@ -64,7 +66,7 @@
     context.fillStyle = "#020617";
     context.fillRect(0, 0, width, height);
 
-    const bloom = unit((elapsedMs - 900) / 5200);
+    const bloom = unit((elapsedMs - BLOOM_START_MS) / BLOOM_DURATION_MS);
     const center = ORIGIN.pointForSize(width, height);
     const gradient = context.createRadialGradient(
       center.x,
@@ -365,5 +367,9 @@
     resetDrawState(context);
   }
 
-  root.PacePetsDashboardBigBangSceneDraw = Object.freeze({ drawFrame, unit });
+  root.PacePetsDashboardBigBangSceneDraw = Object.freeze({
+    STATIC_AT_MS: SEED_SPARKLE_MS + BLOOM_START_MS + BLOOM_DURATION_MS,
+    drawFrame,
+    unit,
+  });
 })(globalThis);
