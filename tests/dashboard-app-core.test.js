@@ -180,44 +180,6 @@ describe("PacePetsDashboardApp audio preference sync", () => {
   });
 });
 
-describe("PacePetsDashboardApp storage events", () => {
-  it("syncs audio-only changes without suppressing combined updates", async () => {
-    let storageListener = null;
-    const originalChrome = globalThis.chrome;
-    globalThis.chrome = {
-      storage: {
-        onChanged: {
-          addListener: vi.fn((listener) => {
-            storageListener = listener;
-          }),
-        },
-      },
-    };
-    const app = Object.create(globalThis.PacePetsDashboardApp.prototype);
-    app.syncAudioPreferenceChange = vi.fn();
-    app.hasDashboardStorageChange = vi
-      .fn()
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
-    app.renderRefreshStatusChange = vi.fn(() => false);
-    app.loadDashboard = vi.fn(() => Promise.resolve());
-
-    try {
-      app.bindStorageEvents();
-      storageListener({ audio: {} }, "local");
-      expect(app.syncAudioPreferenceChange).toHaveBeenCalledTimes(1);
-      expect(app.loadDashboard).not.toHaveBeenCalled();
-
-      storageListener({ audio: {}, history: {} }, "local");
-      await Promise.resolve();
-      expect(app.syncAudioPreferenceChange).toHaveBeenCalledTimes(2);
-      expect(app.loadDashboard).toHaveBeenCalledTimes(1);
-    } finally {
-      globalThis.chrome = originalChrome;
-    }
-  });
-});
-
 describe("PacePetsDashboardApp permission events", () => {
   it("reloads dashboard state when ChatGPT host access changes", async () => {
     const originalChrome = globalThis.chrome;

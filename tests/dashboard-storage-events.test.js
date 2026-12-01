@@ -80,6 +80,22 @@ function dashboardState(refreshStatus) {
   };
 }
 
+it("syncs audio-only changes without suppressing combined history updates", async () => {
+  const state = dashboardState({ ok: true });
+  const readState = vi.fn(async () => state);
+  const { app, storageListener } = storageApp(readState);
+  const audio = { newValue: { enabled: true } };
+
+  storageListener({ audio }, "local");
+  expect(app.syncAudioPreferenceChange).toHaveBeenCalledOnce();
+  expect(readState).not.toHaveBeenCalled();
+
+  storageListener({ audio, history: { newValue: state.history } }, "local");
+  expect(app.syncAudioPreferenceChange).toHaveBeenCalledTimes(2);
+  expect(readState).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(app.currentHistory).toEqual(state.history));
+});
+
 describe("dashboard refresh-status storage ordering", () => {
   it("forgets a peer's cleared hold before reloading an expired reading from the same window", async () => {
     const pending = deferredPromise();
