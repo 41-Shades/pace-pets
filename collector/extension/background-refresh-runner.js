@@ -67,6 +67,7 @@
 
   async function updatePaceBadgeFromHistory({
     clearWhenEmpty = false,
+    refreshFailureBadge = false,
     refreshStatus = null,
   } = {}) {
     return USAGE_HISTORY.runUsageDataTransaction(async (usageData) => {
@@ -75,6 +76,9 @@
         refreshStatus || lastRefreshState,
       );
       if (previousStatus?.ok === false && previousStatus.refreshedAt) {
+        if (refreshFailureBadge) {
+          await presentFailureBadge();
+        }
         return;
       }
 
@@ -172,6 +176,14 @@
     });
   }
 
+  function presentFailureBadge() {
+    return BADGE_PRESENTATION.setBadge(
+      "!",
+      "#b42318",
+      PRODUCT_METADATA.REFRESH_FAILED_TITLE,
+    );
+  }
+
   function recordRefreshFailure(error, refreshGeneration) {
     return USAGE_HISTORY.runUsageDataTransaction(async (usageData) => {
       if (!isCurrentUsageDataGeneration(refreshGeneration)) {
@@ -190,11 +202,9 @@
             writeError,
           );
         });
-      await BADGE_PRESENTATION.setBadge(
-        "!",
-        "#b42318",
-        PRODUCT_METADATA.REFRESH_FAILED_TITLE,
-      ).catch(() => {});
+      await presentFailureBadge().catch((error) => {
+        console.warn("Could not update the Pace Pets badge:", error);
+      });
       return lastRefreshState;
     });
   }

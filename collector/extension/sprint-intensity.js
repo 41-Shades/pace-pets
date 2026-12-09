@@ -3,14 +3,19 @@
 
   const BASE_PEAK_RATIO = 7;
   const CAP_RATIO = PacePetsLogic.PACE_RATIO_DISPLAY_MAX;
-  const MOTION_RATIOS = [1.55, BASE_PEAK_RATIO, 25, CAP_RATIO];
+  const MOTION_RATIOS = [
+    PacePetsLogic.PACE_LEVEL_MAX.strongAhead,
+    BASE_PEAK_RATIO,
+    25,
+    CAP_RATIO,
+  ];
   const BOUNCE_DURATION_SCALES = [1, 0.5, 285 / 640, 250 / 640];
   const SMOKE_DRIFT_X_SCALES = [1, 2.2, 2.8, 3.5];
   const SPEED_BUMP_LIFT_SCALES = [1, 2.7, 3.15, 3.6];
   const MIN_BUMP_DELAYS_MS = [8000, 2400, 2000, 1600];
   const MAX_BUMP_DELAYS_MS = [12000, 4600, 3800, 3000];
   const PREVIEW_RATIOS = Object.freeze([
-    MOTION_RATIOS[0],
+    1.76,
     2,
     3,
     4,

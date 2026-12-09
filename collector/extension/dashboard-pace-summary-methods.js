@@ -9,16 +9,6 @@
     );
   }
 
-  const ZERO_STATE_KEYS = Object.freeze([
-    DATA.PACE_STATES.perfectZero.key,
-    DATA.PACE_STATES.singularity.key,
-    DATA.PACE_STATES.splat.key,
-  ]);
-
-  function isZeroStateKey(stateKey) {
-    return ZERO_STATE_KEYS.includes(stateKey);
-  }
-
   function nothingnessCopy(reasonKey) {
     const state = DATA.PACE_STATES.nothingness;
     return state.copyByReason?.[reasonKey] || state.copy;
@@ -183,15 +173,11 @@
     },
 
     heldZeroPaceSummary(context, stateKey) {
-      if (!isZeroStateKey(stateKey)) {
+      const presentation = PacePetsLogic.heldZeroPresentation(stateKey);
+      if (!presentation) {
         return null;
       }
 
-      const presentation = Object.freeze({
-        displayRatio: 0,
-        paceRatio: 0,
-        state: DATA.PACE_STATES[stateKey],
-      });
       const summary =
         stateKey === DATA.PACE_STATES.singularity.key
           ? this.singularityPaceSummary(context, presentation)

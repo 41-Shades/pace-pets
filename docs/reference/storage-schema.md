@@ -9,6 +9,7 @@ provides synthetic window values. The linked normalizers own validation and defa
 - `codexUsageHistory` holds `historyVersion` and `samples`. A sample contains
   `id`, `collectedAt`, `source`, `collectorVersion`, and `windows`. Each supported
   window has `remainingPercent`, `usedPercent`, `resetsAt`, and `windowMinutes`.
+  A corrected relative deadline also carries its original timestamp in `resetIdentityAt`.
   New sample IDs come from collection time. [History store](../../collector/extension/history-store.js)
 - `pacePetsManualRefreshCooldownUntil` holds an ISO deadline so a service worker
   restart preserves the shared cooldown for automatic and manual usage checks. Expired, invalid, and
@@ -21,7 +22,7 @@ history. A successful check stores its status and any changed history together.
 An unchanged plateau advances the checked time without rewriting history.
 The status holds `ok`, `message`, `authFailure`, `statusCode`, `refreshedAt`,
 `badgeWindowKey`, `badgePaceRatio`, `heldZeroStates`, `sampleCount`, and
-`stored`. Failure messages are redacted. A failed check preserves safe terminal
+`stored`. An unavailable badge ratio is `null`. Failure messages are redacted. A failed check preserves safe terminal
 state holds, each keyed by usage window and containing only a `stateKey` and its
 `resetsAt` identity. [Refresh status](../../collector/extension/refresh-status.js) ·
 [Held states](../../collector/extension/held-zero-state.js)
@@ -49,12 +50,14 @@ deduplicates by sample ID, sorts by collection time, and caps both retention and
 sample count. It compacts unchanged plateaus and persists read-time repairs when
 needed.
 
-Each quota window needs a valid reset time. Normalization uses a valid absolute
-reset first, then a relative offset if available. Positive offsets round up to
-a minute boundary. Zero and negative offsets round down so an ended
-window stays expired. Charts and pace states use only readings with the same
-window key and reset time, including matching readings collected less than one
-minute before the inferred start.
+Each quota window needs a valid reset time. An absolute reset takes precedence.
+A relative offset rounds to a minute boundary, up for a positive offset and down
+otherwise. Consecutive estimates within one minute of the original deadline
+keep that deadline while it agrees with the reported active or expired state.
+A correction retains the window identity. Charts and held states match by
+window key and identity, using `resetsAt` when `resetIdentityAt` is absent.
+Chart history includes matching readings collected less than one minute before
+the inferred start.
 [History store](../../collector/extension/history-store.js) ·
 [Usage normalization](../../collector/extension/usage.js)
 

@@ -25,6 +25,11 @@
             windows[comparisonKey],
           ),
           atMs,
+          heldZeroStateKey: globalThis.PacePetsHeldZeroState.stateKeyForWindow(
+            this.currentHeldZeroStates,
+            comparisonKey,
+            windows[comparisonKey],
+          ),
         },
       );
       if (presentation.displayRatio === null) {

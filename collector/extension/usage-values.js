@@ -5,7 +5,10 @@
   const MAX_PERCENT_DECIMAL_PLACES = 12;
 
   function numberFrom(value) {
-    if (value === null || value === undefined || value === "") {
+    if (
+      typeof value !== "number" &&
+      !(typeof value === "string" && value.trim())
+    ) {
       return null;
     }
     const parsed = Number(value);
@@ -92,18 +95,69 @@
     return boundedPercent(((atMs - startMs) / (resetMs - startMs)) * 100);
   }
 
-  function normalizeStoredWindow(windowData) {
+  function windowResetIdentity(
+    windowData,
+    resetsAt = isoDate(windowData?.resetsAt),
+  ) {
+    if (!resetsAt || !windowData.resetIdentityAt) return resetsAt;
+    const identity = isoDate(windowData.resetIdentityAt);
+    return identity &&
+      Math.abs(dateMs(identity) - dateMs(resetsAt)) <= MS_PER_MINUTE
+      ? identity
+      : resetsAt;
+  }
+
+  function reconciledReset(windowData, previous, previousCollectedAt) {
+    const resetMs = dateMs(windowData.resetsAt);
+    const priorMs = dateMs(previous.resetsAt);
+    const identity = windowResetIdentity(previous);
+    const observation = windowData.relativeReset;
+    if (resetMs === priorMs) return previous;
+    if (!observation) {
+      return windowData;
+    }
+
+    const { observedAtMs, seconds } = observation;
+    const previousEnded = priorMs <= observedAtMs;
+    const reportedEnded = seconds <= 0;
+    const sameExpiredWindow =
+      seconds === 0 &&
+      previousEnded &&
+      observedAtMs - priorMs < windowDurationMs(previous);
+    const identityMs = dateMs(identity);
+    if (!sameExpiredWindow && Math.abs(resetMs - identityMs) > MS_PER_MINUTE) {
+      return windowData;
+    }
+    const lastMs = dateMs(previousCollectedAt);
+    if (!reportedEnded && priorMs <= lastMs) {
+      return windowData;
+    }
+    if (previousEnded === reportedEnded) return previous;
+    const deadlineMs = Math.max(resetMs, lastMs);
+    return {
+      resetsAt: new Date(deadlineMs).toISOString(),
+      resetIdentityAt: identity,
+    };
+  }
+
+  function normalizeStoredWindow(windowData, previous, previousCollectedAt) {
     const remainingPercent = boundedPercent(windowData?.remainingPercent);
     const windowMinutes = numberFrom(windowData?.windowMinutes);
-    const resetsAt = isoDate(windowData?.resetsAt);
-    if (remainingPercent === null || windowMinutes === null || !resetsAt) {
+    if (remainingPercent === null || windowMinutes === null) {
       return null;
     }
 
+    const reset = previous
+      ? reconciledReset(windowData, previous, previousCollectedAt)
+      : windowData;
+    const resetsAt = isoDate(reset.resetsAt);
+    if (!resetsAt) return null;
+    const identity = windowResetIdentity(reset, resetsAt);
     return {
       remainingPercent,
       usedPercent: percentComplement(remainingPercent),
       resetsAt,
+      ...(identity !== resetsAt && { resetIdentityAt: identity }),
       windowMinutes: Math.round(windowMinutes),
     };
   }
@@ -119,6 +173,7 @@
     percentComplement,
     percentFrom,
     timeRemainingPercentAt,
+    windowResetIdentity,
     windowStartMs,
   });
 })(globalThis);

@@ -63,8 +63,8 @@
   }
 
   function normalizedPaceRatio(value) {
-    const paceRatio = Number(value);
-    return Number.isFinite(paceRatio) && paceRatio >= 0 ? paceRatio : null;
+    const paceRatio = USAGE_VALUES.numberFrom(value);
+    return paceRatio !== null && paceRatio >= 0 ? paceRatio : null;
   }
 
   function initialState() {

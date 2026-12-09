@@ -43,17 +43,7 @@
     );
   }
 
-  function firstValueAtPaths(object, rawPaths) {
-    for (const rawPath of rawPaths) {
-      const value = valueAtPath(object, rawPath);
-      if (value && typeof value === "object") {
-        return value;
-      }
-    }
-    return null;
-  }
-
-  function firstValueFromKeys(object, keys, parse = (value) => value) {
+  function firstValueFromKeys(object, keys, parse) {
     for (const key of keys) {
       const value = parse(valueFrom(object, key));
       if (value !== null) {
@@ -68,15 +58,8 @@
     return Number.isFinite(timestamp) ? timestamp : null;
   }
 
-  function resetNumber(value) {
-    return typeof value === "number" ||
-      (typeof value === "string" && value.trim())
-      ? numberFrom(value)
-      : null;
-  }
-
   function epochMs(value) {
-    const numeric = resetNumber(value);
+    const numeric = numberFrom(value);
     if (numeric !== null) {
       return validTimestampMs(
         numeric < 1000000000000 ? numeric * 1000 : numeric,
@@ -86,52 +69,70 @@
     return typeof value === "string" ? dateMs(value) : null;
   }
 
-  function deterministicRelativeResetMs(value, observedAtMs) {
-    const relativeSeconds = resetNumber(value);
+  function relativeResetFrom(value, observedAtMs) {
+    const relativeSeconds = numberFrom(value);
     if (relativeSeconds === null) {
       return null;
     }
     const estimatedResetMs = observedAtMs + relativeSeconds * 1000;
     const roundToBoundary = relativeSeconds > 0 ? Math.ceil : Math.floor;
-    return validTimestampMs(
+    const resetMs = validTimestampMs(
       roundToBoundary(estimatedResetMs / RELATIVE_RESET_PRECISION_MS) *
         RELATIVE_RESET_PRECISION_MS,
     );
+    return resetMs === null
+      ? null
+      : { resetMs, relativeReset: { observedAtMs, seconds: relativeSeconds } };
   }
 
-  function resetMsFrom(windowData, adapter, observedAtMs) {
-    return (
-      firstValueFromKeys(windowData, adapter.resetAtKeys, epochMs) ??
-      firstValueFromKeys(windowData, adapter.resetAfterSecondsKeys, (value) =>
-        deterministicRelativeResetMs(value, observedAtMs),
-      )
+  function resetFrom(windowData, adapter, observedAtMs) {
+    const resetMs = firstValueFromKeys(
+      windowData,
+      adapter.resetAtKeys,
+      epochMs,
+    );
+    if (resetMs !== null) {
+      return { resetMs };
+    }
+    return firstValueFromKeys(
+      windowData,
+      adapter.resetAfterSecondsKeys,
+      (value) => relativeResetFrom(value, observedAtMs),
     );
   }
 
   function durationMinutesFrom(windowData, adapter) {
-    const minutes = numberFrom(
-      firstValueFromKeys(windowData, adapter.durationMinutesKeys),
+    const minutes = firstValueFromKeys(
+      windowData,
+      adapter.durationMinutesKeys,
+      numberFrom,
     );
     if (minutes !== null) {
       return Math.round(minutes);
     }
 
-    const seconds = numberFrom(
-      firstValueFromKeys(windowData, adapter.durationSecondsKeys),
+    const seconds = firstValueFromKeys(
+      windowData,
+      adapter.durationSecondsKeys,
+      numberFrom,
     );
     return seconds === null ? null : Math.round(seconds / 60);
   }
 
   function remainingPercentFrom(windowData, adapter) {
-    const explicitRemaining = percentFrom(
-      firstValueFromKeys(windowData, adapter.remainingPercentKeys),
+    const explicitRemaining = firstValueFromKeys(
+      windowData,
+      adapter.remainingPercentKeys,
+      percentFrom,
     );
     if (explicitRemaining !== null) {
       return explicitRemaining;
     }
 
-    return percentComplement(
-      firstValueFromKeys(windowData, adapter.usedPercentKeys),
+    return firstValueFromKeys(
+      windowData,
+      adapter.usedPercentKeys,
+      percentComplement,
     );
   }
 
@@ -147,6 +148,9 @@
       remainingPercent: windowData.remainingPercent,
       resetsAt: new Date(windowData.resetMs).toISOString(),
       resetsAtText: displayResetTime(windowData.resetMs),
+      ...(windowData.relativeReset && {
+        relativeReset: windowData.relativeReset,
+      }),
       windowMinutes: spec.durationMinutes,
     };
   }
@@ -165,15 +169,15 @@
     }
 
     const remainingPercent = remainingPercentFrom(windowData, adapter);
-    const resetMs = resetMsFrom(windowData, adapter, observedAtMs);
+    const reset = resetFrom(windowData, adapter, observedAtMs);
     const durationMinutes = durationMinutesFrom(windowData, adapter);
     const spec = windowSpecForDuration(durationMinutes);
-    if (!spec || remainingPercent === null || resetMs === null) {
+    if (!spec || remainingPercent === null || !reset) {
       return null;
     }
 
     return {
-      window: normalizedWindow({ remainingPercent, resetMs }, spec),
+      window: normalizedWindow({ remainingPercent, ...reset }, spec),
       windowKey: spec.key,
     };
   }
@@ -294,13 +298,15 @@
     const observedAtMs = Date.now();
 
     for (const windowAdapter of adapter.windows) {
-      const classified = normalizeRawWindow(
-        firstValueAtPaths(rawUsage, windowAdapter.rawPaths),
-        windowAdapter,
-        observedAtMs,
-      );
-      if (classified && !windows[classified.windowKey]) {
-        windows[classified.windowKey] = classified.window;
+      for (const path of windowAdapter.rawPaths) {
+        const classified = normalizeRawWindow(
+          valueAtPath(rawUsage, path),
+          windowAdapter,
+          observedAtMs,
+        );
+        if (classified && !windows[classified.windowKey]) {
+          windows[classified.windowKey] = classified.window;
+        }
       }
     }
 

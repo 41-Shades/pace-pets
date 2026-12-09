@@ -269,58 +269,18 @@ describe("PacePetsLogic presentation", () => {
     expect(globalThis.PacePetsLogic.badgeTextForPaceRatio("  ")).toBe("--");
   });
 
-  it("maps pace ratios to badge colors at threshold boundaries", () => {
-    const colors = globalThis.PacePetsLogic.DEFAULT_BADGE_COLORS;
-    const states = globalThis.PacePetsLogic.PACE_STATES;
+  it("uses the muted state and badge color for missing ratios", () => {
+    const logic = globalThis.PacePetsLogic;
+    for (const ratio of [undefined, null]) {
+      expect(logic.paceStateForRatio(ratio)).toBe(logic.PACE_STATES.muted);
+      expect(logic.badgeColorForPaceRatio(ratio)).toBe(
+        logic.DEFAULT_BADGE_COLORS.muted,
+      );
+    }
+  });
 
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(undefined)).toBe(
-      colors.muted,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(0.54)).toBe(
-      colors.criticalBehind,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(0.55)).toBe(
-      colors.wellBehind,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(0.75)).toBe(
-      colors.behind,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(0.9)).toBe(
-      colors.on,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(1.25)).toBe(
-      colors.ahead,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(1.55)).toBe(
-      colors.strongAhead,
-    );
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(1.56)).toBe(
-      colors.wellAhead,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(undefined)).toBe(
-      states.muted,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(null)).toBe(states.muted);
-    expect(globalThis.PacePetsLogic.badgeColorForPaceRatio(null)).toBe(
-      colors.muted,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(0.54)).toBe(
-      states.criticalBehind,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(0.55)).toBe(
-      states.wellBehind,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(0.75)).toBe(
-      states.behind,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(0.9)).toBe(states.on);
-    expect(globalThis.PacePetsLogic.paceStateForRatio(1.25)).toBe(states.ahead);
-    expect(globalThis.PacePetsLogic.paceStateForRatio(1.55)).toBe(
-      states.strongAhead,
-    );
-    expect(globalThis.PacePetsLogic.paceStateForRatio(1.56)).toBe(
-      states.wellAhead,
-    );
+  it("uses catalog icons and legend states", () => {
+    const states = globalThis.PacePetsLogic.PACE_STATES;
     expect(states.wellAhead.playfulImage).toBe(
       globalThis.CodexThemeAssets.paceIconPathForState("wellAhead"),
     );
@@ -356,18 +316,18 @@ describe("PacePetsLogic display-scale boundaries", () => {
   it("maps the displayed ratio to the matching threshold state", () => {
     const states = globalThis.PacePetsLogic.PACE_STATES;
     const displayBoundaryCases = [
-      [0.544, "0.54", states.criticalBehind],
-      [0.549, "0.55", states.wellBehind],
-      [0.744, "0.74", states.wellBehind],
-      [0.749, "0.75", states.behind],
-      [0.894, "0.89", states.behind],
-      [0.899, "0.90", states.on],
-      [1.104, "1.10", states.on],
-      [1.106, "1.11", states.ahead],
-      [1.254, "1.25", states.ahead],
-      [1.256, "1.26", states.strongAhead],
-      [1.554, "1.55", states.strongAhead],
-      [1.556, "1.56", states.wellAhead],
+      [0.244, "0.24", states.criticalBehind],
+      [0.249, "0.25", states.wellBehind],
+      [0.544, "0.54", states.wellBehind],
+      [0.549, "0.55", states.behind],
+      [0.844, "0.84", states.behind],
+      [0.849, "0.85", states.on],
+      [1.154, "1.15", states.on],
+      [1.156, "1.16", states.ahead],
+      [1.454, "1.45", states.ahead],
+      [1.456, "1.46", states.strongAhead],
+      [1.754, "1.75", states.strongAhead],
+      [1.756, "1.76", states.wellAhead],
     ];
 
     for (const [ratio, display, state] of displayBoundaryCases) {

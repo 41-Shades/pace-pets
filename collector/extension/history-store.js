@@ -56,10 +56,17 @@
     return chrome.runtime.getManifest?.().version || "";
   }
 
-  function normalizeStoredWindows(windows) {
+  function normalizeStoredWindows(windows, previousSamples) {
     const normalized = {};
     for (const windowKey of USAGE_WINDOWS.WINDOW_KEYS) {
-      const windowData = normalizeStoredWindow(windows?.[windowKey]);
+      const previousSample = previousSamples?.findLast(
+        (sample) => sample.windows[windowKey],
+      );
+      const windowData = normalizeStoredWindow(
+        windows?.[windowKey],
+        previousSample?.windows[windowKey],
+        previousSample?.collectedAt,
+      );
       const spec = USAGE_WINDOWS.WINDOW_SPECS[windowKey];
       if (windowData?.windowMinutes === spec.durationMinutes) {
         normalized[windowKey] = windowData;
@@ -96,7 +103,7 @@
     );
   }
 
-  function normalizeSample(value) {
+  function normalizeSample(value, previousSamples) {
     if (!value || typeof value !== "object") {
       return null;
     }
@@ -106,7 +113,7 @@
       return null;
     }
 
-    const windows = normalizeStoredWindows(value.windows);
+    const windows = normalizeStoredWindows(value.windows, previousSamples);
     if (!Object.keys(windows).length) {
       return null;
     }
@@ -125,14 +132,17 @@
     };
   }
 
-  function sampleFromUsage(payload, collectedAt = new Date().toISOString()) {
-    return normalizeSample({
-      id: collectedAt,
-      collectedAt,
-      source: payload?.source || DEFAULT_SOURCE_MARKERS.background,
-      collectorVersion: collectorVersion(),
-      windows: payload?.windows,
-    });
+  function sampleFromUsage(payload, collectedAt, previousSamples) {
+    return normalizeSample(
+      {
+        id: collectedAt,
+        collectedAt,
+        source: payload?.source || DEFAULT_SOURCE_MARKERS.background,
+        collectorVersion: collectorVersion(),
+        windows: payload?.windows,
+      },
+      previousSamples,
+    );
   }
 
   function pruneSamples(samples, nowMs = Date.now()) {
@@ -271,14 +281,18 @@
     payload,
     collectedAt = new Date().toISOString(),
   ) {
-    const sample = sampleFromUsage(payload, collectedAt);
+    const snapshot = await readHistorySnapshot({ repair: false });
+    const sample = sampleFromUsage(
+      payload,
+      collectedAt,
+      snapshot.history.samples,
+    );
     if (!sample) {
       throw new Error(
         "Usage payload did not include a supported history sample.",
       );
     }
 
-    const snapshot = await readHistorySnapshot({ repair: false });
     const updatedHistory = normalizeHistory({
       historyVersion: HISTORY_VERSION,
       samples: snapshot.history.samples.concat(sample),

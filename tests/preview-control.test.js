@@ -7,6 +7,18 @@ const AT_MS = Date.parse("2026-05-25T12:00:00.000Z");
 const DURATION_MINUTES = 300;
 
 describe("PacePetsPreviewControl", () => {
+  it("previews every regular level with usage that produces the same live state", () => {
+    const logic = globalThis.PacePetsLogic;
+    for (const key of logic.PACE_LEVEL_STATE_KEYS) {
+      const { remainingPercent, timePercent } =
+        globalThis.PacePetsPreviewControl.forcedPercentPairForState(key);
+      expect(
+        logic.pacePresentationForValues(remainingPercent, timePercent).state
+          .key,
+      ).toBe(key);
+    }
+  });
+
   it("shares synthetic ratios while preserving special forced states", () => {
     const preview = globalThis.PacePetsPreviewControl;
 
@@ -40,9 +52,9 @@ describe("PacePetsPreviewControl", () => {
 
     expect(
       preview.forcedPaceRatioForState("criticalBehind", {
-        brakeIntensityPreview: "0.25",
+        brakeIntensityPreview: "0.24",
       }),
-    ).toBe(0.25);
+    ).toBe(0.24);
     expect(
       preview.forcedPercentPairForState("criticalBehind", {
         brakeIntensityPreview: "0.00",

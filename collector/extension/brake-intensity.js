@@ -1,8 +1,11 @@
 (() => {
   "use strict";
 
-  const RATIO_RANGE = Object.freeze([0.55, 0]);
-  const PREVIEW_RATIOS = Object.freeze([0.55, 0.45, 0.35, 0.25, 0.15, 0.05, 0]);
+  const RATIO_RANGE = Object.freeze([
+    PacePetsLogic.PACE_LEVEL_MAX.criticalBehind,
+    0,
+  ]);
+  const PREVIEW_RATIOS = Object.freeze([0.24, 0.2, 0.15, 0.1, 0.05, 0]);
 
   function boundedIntensity(value) {
     const numericValue = Number(value);

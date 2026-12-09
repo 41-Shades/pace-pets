@@ -314,9 +314,13 @@
         this.currentHistory = CodexUsageHistory.normalizeHistory(
           historyChange.newValue,
         );
-        this.currentRefreshStatus = CodexUsageHistory.normalizeRefreshStatus(
-          changes[CodexUsageHistory.REFRESH_STATUS_STORAGE_KEY]?.newValue,
-        );
+        const statusChange =
+          changes[CodexUsageHistory.REFRESH_STATUS_STORAGE_KEY];
+        if (statusChange) {
+          this.currentRefreshStatus = CodexUsageHistory.normalizeRefreshStatus(
+            statusChange.newValue,
+          );
+        }
         this.renderHistory(this.currentHistory, this.currentRefreshStatus);
         return;
       }

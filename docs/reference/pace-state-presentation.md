@@ -7,7 +7,8 @@ of time remaining. A ratio of 1 means those shares match. A higher ratio means a
 greater share of usage is left than time.
 
 The dashboard and toolbar badge share one state model. Regular pace levels use
-the same two-decimal ratio shown on the dashboard. Special states compare the
+the same two-decimal ratio shown on the dashboard. At a shared legend endpoint,
+the level closer to **Keep pace** applies. Special states compare the
 displayed whole percentages. Bars and calculations can use bounded fractional
 values. [Presentation model](../../collector/extension/pace-presentation.js) ·
 [Ratio logic](../../collector/extension/pace-logic.js)
@@ -29,10 +30,10 @@ reading in that final minute can enter Singularity directly. Earlier exhaustion
 stays in Splat through the final bands. See the
 [window history check](../../collector/extension/pace-window-history.js).
 
-A held zero state keeps Splat, Perfect Zero, or Singularity on the dashboard
-past reset only when the window key and reset timestamp still match. A new reset
-timestamp releases the hold and applies the live rules. A missing reading or
-stale window without a matching hold shows Nothingness.
+A held Splat, Perfect Zero, or Singularity shows `0.00` in both the featured
+card and the comparison after expiry while its window key and reset identity
+match. A new window releases the hold. An expired window without a matching
+hold shows Nothingness in the featured card and `--` in the comparison.
 [Hold logic](../../collector/extension/held-zero-state.js)
 
 The ordinary countdown displays **Window ended** at reset. Live and held
