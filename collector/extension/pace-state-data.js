@@ -18,6 +18,19 @@
     );
   }
 
+  const PACE_LEVEL_MAX = Object.freeze({
+    criticalBehind: 0.25,
+    wellBehind: 0.55,
+    behind: 0.85,
+    on: 1.15,
+    ahead: 1.45,
+    strongAhead: 1.75,
+  });
+
+  function rangeLabel(lower, upper) {
+    return `Pace ${lower.toFixed(2)}-${upper.toFixed(2)}`;
+  }
+
   function iconPart(part) {
     return Object.freeze({
       tag: part.tag,
@@ -57,7 +70,7 @@
       className: "pace-critical-behind",
       title: "Brake hard!",
       copy: "Too much thrust for this window!",
-      ratioLabel: "Pace < 0.55",
+      ratioLabel: `Pace < ${PACE_LEVEL_MAX.criticalBehind}`,
       badgeColor: "#b42318",
       favicon: { bg: "#fdf1f3", color: "#991b1b" },
       playfulImage: THEME_ASSETS.paceIconPathForState("criticalBehind"),
@@ -77,7 +90,10 @@
       className: "pace-well-behind",
       title: "Slow down",
       copy: "This pace is getting bumpy.",
-      ratioLabel: "Pace 0.55-0.75",
+      ratioLabel: rangeLabel(
+        PACE_LEVEL_MAX.criticalBehind,
+        PACE_LEVEL_MAX.wellBehind,
+      ),
       badgeColor: "#c2410c",
       favicon: { bg: "#fbf2e9", color: "#c2410c" },
       playfulImage: THEME_ASSETS.paceIconPathForState("wellBehind"),
@@ -97,7 +113,7 @@
       className: "pace-behind",
       title: "Ease up",
       copy: "The window needs breathing room.",
-      ratioLabel: "Pace 0.75-0.90",
+      ratioLabel: rangeLabel(PACE_LEVEL_MAX.wellBehind, PACE_LEVEL_MAX.behind),
       badgeColor: "#b45309",
       favicon: { bg: "#fbf7e8", color: "#b45309" },
       playfulImage: THEME_ASSETS.paceIconPathForState("behind"),
@@ -112,7 +128,7 @@
       className: "pace-on",
       title: "Keep pace",
       copy: "You\u2019re right on rhythm. So smooth.",
-      ratioLabel: "Pace 0.90-1.10",
+      ratioLabel: rangeLabel(PACE_LEVEL_MAX.behind, PACE_LEVEL_MAX.on),
       badgeColor: "#0f766e",
       favicon: { bg: "#edf5f3", color: "#0f766e" },
       playfulImage: THEME_ASSETS.paceIconPathForState("on"),
@@ -131,7 +147,7 @@
       className: "pace-ahead",
       title: "Pick up speed",
       copy: "This window has room to run.",
-      ratioLabel: "Pace 1.10-1.25",
+      ratioLabel: rangeLabel(PACE_LEVEL_MAX.on, PACE_LEVEL_MAX.ahead),
       badgeColor: "#15803d",
       favicon: { bg: "#eff7ef", color: "#15803d" },
       playfulImage: THEME_ASSETS.paceIconPathForState("ahead"),
@@ -145,7 +161,7 @@
       className: "pace-strong-ahead",
       title: "Push harder",
       copy: "The headband means business.",
-      ratioLabel: "Pace 1.25-1.55",
+      ratioLabel: rangeLabel(PACE_LEVEL_MAX.ahead, PACE_LEVEL_MAX.strongAhead),
       badgeColor: "#166534",
       favicon: { bg: "#edf6ec", color: "#166534" },
       playfulImage: THEME_ASSETS.paceIconPathForState("strongAhead"),
@@ -161,7 +177,7 @@
       className: "pace-well-ahead",
       title: "Sprint faster!",
       copy: "Full sprint conditions. Let it rip.",
-      ratioLabel: "Pace > 1.55",
+      ratioLabel: `Pace > ${PACE_LEVEL_MAX.strongAhead}`,
       badgeColor: "#14532d",
       favicon: { bg: "#eef5e8", color: "#14532d" },
       playfulImage: THEME_ASSETS.paceIconPathForState("wellAhead"),
@@ -242,6 +258,7 @@
     PACE_CLASS_NAMES,
     PACE_IMPERFECT_STATE_KEYS,
     PACE_LEGEND_STATE_KEYS,
+    PACE_LEVEL_MAX,
     PACE_LEVEL_STATE_KEYS,
     PACE_PERFECT_STATE_KEYS,
     PACE_STATE_GROUPS,

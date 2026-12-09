@@ -35,17 +35,24 @@
       return [];
     }
 
-    const earliestRoundedStart =
-      bounds.min - root.CodexUsageValues.RELATIVE_RESET_PRECISION_MS;
+    const values = root.CodexUsageValues;
+    const identity = values.windowResetIdentity(windowData);
     return history.samples
       .filter((sample) => {
         const collectedMs = LOGIC.dateMs(sample?.collectedAt);
         const reading = sample?.windows?.[windowKey];
+        if (values.windowResetIdentity(reading) !== identity) {
+          return false;
+        }
+        const readingEnd = LOGIC.dateMs(reading.resetsAt);
+        const earliestRoundedStart =
+          readingEnd -
+          (bounds.max - bounds.min) -
+          values.RELATIVE_RESET_PRECISION_MS;
         return (
           collectedMs !== null &&
           collectedMs > earliestRoundedStart &&
-          collectedMs <= bounds.max &&
-          LOGIC.dateMs(reading?.resetsAt) === bounds.max
+          collectedMs <= readingEnd
         );
       })
       .sort(

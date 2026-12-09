@@ -2,8 +2,11 @@
   "use strict";
 
   const LOGIC = root.PacePetsLogic;
-  if (!LOGIC) {
-    throw new Error("Pace logic must load before pace-presentation.js.");
+  const HELD_ZERO_STATE = root.PacePetsHeldZeroState;
+  if (!LOGIC || !HELD_ZERO_STATE) {
+    throw new Error(
+      "Pace logic and held zero states must load before pace-presentation.js.",
+    );
   }
 
   const MS_PER_MINUTE = 60 * 1000;
@@ -62,9 +65,7 @@
   }
 
   function controlledDisplayRatio(state) {
-    return state.key === PACE_STATES.perfectZero.key ||
-      state.key === PACE_STATES.singularity.key ||
-      state.key === PACE_STATES.splat.key
+    return HELD_ZERO_STATE.isHeldZeroStateKey(state.key)
       ? 0
       : PERFECT_PACE_RATIO;
   }
@@ -127,6 +128,12 @@
     return Object.freeze({ displayRatio, paceRatio, state });
   }
 
+  function heldZeroPresentation(stateKey) {
+    return HELD_ZERO_STATE.isHeldZeroStateKey(stateKey)
+      ? frozenPresentation(PACE_STATES[stateKey], 0)
+      : null;
+  }
+
   function pacePresentationForValues(
     remainingPercent,
     timePercent,
@@ -159,10 +166,17 @@
 
   function pacePresentationForWindow(
     windowData,
-    { allowPerfectZero = true, atMs = Date.now() } = {},
+    {
+      allowPerfectZero = true,
+      atMs = Date.now(),
+      heldZeroStateKey = null,
+    } = {},
   ) {
     if (LOGIC.isResetWindowStale(windowData, atMs)) {
-      return frozenPresentation(PACE_STATES.muted, null, null);
+      return (
+        heldZeroPresentation(heldZeroStateKey) ||
+        frozenPresentation(PACE_STATES.muted, null)
+      );
     }
 
     return pacePresentationForValues(
@@ -179,6 +193,7 @@
   }
 
   Object.assign(LOGIC, {
+    heldZeroPresentation,
     isPerfectHundredPercentPair,
     isPerfectSyncPercentPair,
     isPerfectZeroPercentPair,

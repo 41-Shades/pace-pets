@@ -105,17 +105,17 @@ describe("CodexProductMetadata", () => {
         items: [
           {
             label: "5h",
-            paceText: "0.42",
+            paceText: "0.22",
             title: "Brake hard!",
           },
           {
             label: "7d",
-            paceText: "0.48",
+            paceText: "0.18",
             title: "Brake hard!",
           },
         ],
       }),
-    ).toBe("Pace Pets - 5h Brake hard! pace 0.42; 7d Brake hard! pace 0.48");
+    ).toBe("Pace Pets - 5h Brake hard! pace 0.22; 7d Brake hard! pace 0.18");
     expect(
       metadata.stateOverrideBadgeTitle({
         badgeText: "1.00",

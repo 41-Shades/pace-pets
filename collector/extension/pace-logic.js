@@ -21,6 +21,7 @@
     PACE_CLASS_NAMES,
     PACE_IMPERFECT_STATE_KEYS,
     PACE_LEGEND_STATE_KEYS,
+    PACE_LEVEL_MAX,
     PACE_LEVEL_STATE_KEYS,
     PACE_PERFECT_STATE_KEYS,
     PACE_STATE_GROUPS,
@@ -129,22 +130,22 @@
       return PACE_STATES.muted;
     }
 
-    if (displayRatio < 0.55) {
+    if (displayRatio < PACE_LEVEL_MAX.criticalBehind) {
       return PACE_STATES.criticalBehind;
     }
-    if (displayRatio < 0.75) {
+    if (displayRatio < PACE_LEVEL_MAX.wellBehind) {
       return PACE_STATES.wellBehind;
     }
-    if (displayRatio < 0.9) {
+    if (displayRatio < PACE_LEVEL_MAX.behind) {
       return PACE_STATES.behind;
     }
-    if (displayRatio <= 1.1) {
+    if (displayRatio <= PACE_LEVEL_MAX.on) {
       return PACE_STATES.on;
     }
-    if (displayRatio <= 1.25) {
+    if (displayRatio <= PACE_LEVEL_MAX.ahead) {
       return PACE_STATES.ahead;
     }
-    if (displayRatio <= 1.55) {
+    if (displayRatio <= PACE_LEVEL_MAX.strongAhead) {
       return PACE_STATES.strongAhead;
     }
     return PACE_STATES.wellAhead;
@@ -174,6 +175,7 @@
     PACE_CLASS_NAMES,
     PACE_IMPERFECT_STATE_KEYS,
     PACE_LEGEND_STATE_KEYS,
+    PACE_LEVEL_MAX,
     PACE_LEVEL_STATE_KEYS,
     PACE_PERFECT_STATE_KEYS,
     PACE_STATE_GROUPS,

@@ -46,7 +46,7 @@
 
   function stateKeyForWindow(heldZeroStates, windowKey, windowData) {
     const entry = normalizeHeldZeroStates(heldZeroStates)[windowKey];
-    const resetsAt = USAGE_VALUES.isoDate(windowData?.resetsAt);
+    const resetsAt = USAGE_VALUES.windowResetIdentity(windowData);
     return entry && resetsAt === entry.resetsAt ? entry.stateKey : null;
   }
 
@@ -54,7 +54,7 @@
     const merged = {};
     const normalizedValues = values.map(normalizeHeldZeroStates);
     for (const windowKey of USAGE_WINDOWS.WINDOW_KEYS) {
-      const resetsAt = USAGE_VALUES.isoDate(windows?.[windowKey]?.resetsAt);
+      const resetsAt = USAGE_VALUES.windowResetIdentity(windows?.[windowKey]);
       if (!resetsAt) {
         continue;
       }
@@ -75,12 +75,16 @@
     return merged;
   }
 
-  function nextEntry(previousEntry, resetsAt, stateKey, atMs) {
+  function nextEntry(previousEntry, windowData, stateKey, atMs) {
+    const resetsAt = USAGE_VALUES.windowResetIdentity(windowData);
+    if (!resetsAt) {
+      return null;
+    }
     if (isHeldZeroStateKey(stateKey)) {
       return { resetsAt, stateKey };
     }
 
-    const resetMs = USAGE_VALUES.dateMs(resetsAt);
+    const resetMs = USAGE_VALUES.dateMs(windowData.resetsAt);
     return previousEntry?.resetsAt === resetsAt &&
       resetMs !== null &&
       resetMs <= atMs
@@ -97,14 +101,9 @@
     const previous = normalizeHeldZeroStates(previousValue);
     const next = {};
     for (const windowKey of USAGE_WINDOWS.WINDOW_KEYS) {
-      const resetsAt = USAGE_VALUES.isoDate(windows?.[windowKey]?.resetsAt);
-      if (!resetsAt) {
-        continue;
-      }
-
       const entry = nextEntry(
         previous[windowKey],
-        resetsAt,
+        windows?.[windowKey],
         presentedStateKeysByWindow?.[windowKey],
         atMs,
       );

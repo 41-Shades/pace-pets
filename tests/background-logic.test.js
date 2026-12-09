@@ -154,7 +154,7 @@ describe("PacePetsBackgroundLogic badge selection", () => {
         windowKey: "weekly",
       },
       {
-        paceRatio: 0.42,
+        paceRatio: 0.22,
         stateKey: "criticalBehind",
         windowKey: "fiveHour",
       },
@@ -182,13 +182,13 @@ describe("PacePetsBackgroundLogic badge selection", () => {
 
     expect(display.badgeText).toBe("5h");
     expect(display.windowKey).toBe("fiveHour");
-    expect(display.badgePaceRatio).toBeCloseTo(0.45);
-    expect(display.title).toBe("Pace Pets - 5h Brake hard! pace 0.45");
+    expect(display.badgePaceRatio).toBeCloseTo(0.15);
+    expect(display.title).toBe("Pace Pets - 5h Brake hard! pace 0.15");
   });
 });
 
 describe("PacePetsBackgroundLogic display-scale attention", () => {
-  it("enters attention mode only when the displayed ratio is below 0.55", () => {
+  it("enters attention mode only when the displayed ratio is below 0.25", () => {
     const logic = globalThis.PacePetsBackgroundLogic;
     const atMs = Date.parse("2026-05-25T12:00:00.000Z");
     const windowData = (remainingPercent) => ({
@@ -208,13 +208,13 @@ describe("PacePetsBackgroundLogic display-scale attention", () => {
         },
       });
 
-    const roundedBoundary = badgeDisplay(5.49);
+    const roundedBoundary = badgeDisplay(2.49);
     expect(roundedBoundary.badgeText).toBe("1.00");
     expect(roundedBoundary.windowKey).toBe("weekly");
 
-    const displayedCritical = badgeDisplay(5.44);
+    const displayedCritical = badgeDisplay(2.44);
     expect(displayedCritical.badgeText).toBe("5h");
-    expect(displayedCritical.badgePaceRatio).toBeCloseTo(0.544);
+    expect(displayedCritical.badgePaceRatio).toBeCloseTo(0.244);
     expect(displayedCritical.windowKey).toBe("fiveHour");
   });
 });
@@ -349,7 +349,7 @@ describe("PacePetsBackgroundLogic attention badge ordering", () => {
         windowKey: "weekly",
       },
       {
-        paceRatio: 0.6,
+        paceRatio: 0.4,
         stateKey: "wellBehind",
         windowKey: "fiveHour",
       },
@@ -364,12 +364,12 @@ describe("PacePetsBackgroundLogic attention badge ordering", () => {
   it("chooses the worst critical badge candidate with stable tie handling", () => {
     const logic = globalThis.PacePetsBackgroundLogic;
     const weekly = {
-      paceRatio: 0.41,
+      paceRatio: 0.21,
       stateKey: "criticalBehind",
       windowKey: "weekly",
     };
     const fiveHour = {
-      paceRatio: 0.32,
+      paceRatio: 0.12,
       stateKey: "criticalBehind",
       windowKey: "fiveHour",
     };
@@ -383,8 +383,8 @@ describe("PacePetsBackgroundLogic attention badge ordering", () => {
     expect(
       logic.prioritizedBadgeSelection(
         [
-          { ...weekly, paceRatio: 0.4 },
-          { ...fiveHour, paceRatio: 0.4 },
+          { ...weekly, paceRatio: 0.2 },
+          { ...fiveHour, paceRatio: 0.2 },
         ],
         "weekly",
       ).candidate.windowKey,

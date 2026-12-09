@@ -28,6 +28,19 @@ describe("PacePetsDashboardPaceData", () => {
     expect(data.PACE_LEVEL_LEGEND_STATE_KEYS).toBe(
       groupsByKey.paceLevels.displayStateKeys,
     );
+    expect(
+      data.PACE_LEVEL_LEGEND_STATE_KEYS.map(
+        (key) => data.PACE_STATES[key].ratioLabel,
+      ),
+    ).toEqual([
+      "Pace > 1.75",
+      "Pace 1.45-1.75",
+      "Pace 1.15-1.45",
+      "Pace 0.85-1.15",
+      "Pace 0.55-0.85",
+      "Pace 0.25-0.55",
+      "Pace < 0.25",
+    ]);
     expect(data.PACE_PERFECT_LEGEND_STATE_KEYS).toBe(
       groupsByKey.perfectStates.displayStateKeys,
     );
@@ -39,7 +52,7 @@ describe("PacePetsDashboardPaceData", () => {
   it("keeps brake intensity tuning ranges explicit", () => {
     const data = globalThis.PacePetsDashboardPaceData;
 
-    expect(data.BRAKE_INTENSITY.RATIO_RANGE).toEqual([0.55, 0]);
+    expect(data.BRAKE_INTENSITY.RATIO_RANGE).toEqual([0.25, 0]);
     expect(data.BRAKE_INTENSITY.BURST_CHANCE_RANGES_PERCENT).toMatchObject({
       normal: [60, 35],
       wide: [25, 25],

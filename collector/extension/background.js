@@ -107,6 +107,7 @@ function handleBadgeStorageChange({
   }
   REFRESH_RUNNER.updatePaceBadgeFromHistory({
     clearWhenEmpty: historyChanged || developerOptionsChanged,
+    refreshFailureBadge: developerOptionsChanged,
   }).catch((error) => {
     console.warn("Codex usage badge update failed:", error);
   });

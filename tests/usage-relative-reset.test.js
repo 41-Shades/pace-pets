@@ -124,3 +124,41 @@ describe("relative usage reset normalization", () => {
     ).toEqual(["first"]);
   });
 });
+
+it("extends an elapsed estimate for a positive offset and honors a subsequent absolute reset", async () => {
+  const store = globalThis.CodexUsageHistory;
+  const original = "2026-05-25T13:00:00.000Z";
+  const previous = {
+    collectedAt: "2026-05-25T12:59:10.000Z",
+    windows: {
+      fiveHour: {
+        resetsAt: original,
+        remainingPercent: 60,
+        windowMinutes: 300,
+      },
+    },
+  };
+  let history = { samples: [previous] };
+  chrome.storage.local.get.mockImplementation((_key, done) =>
+    done({ [store.HISTORY_STORAGE_KEY]: history }),
+  );
+  vi.setSystemTime(new Date("2026-05-25T13:00:05Z"));
+  const raw = rawFiveHourUsage(15);
+  const prepare = () =>
+    store.runUsageDataTransaction((data) =>
+      data.prepareUsageSnapshot(
+        globalThis.CodexWeeklyUsage.normalizeWhamUsage(raw),
+      ),
+    );
+  const active = await prepare();
+  expect(active.sample.windows.fiveHour).toMatchObject({
+    resetsAt: "2026-05-25T13:01:00.000Z",
+    resetIdentityAt: original,
+  });
+  history = active.history;
+  vi.setSystemTime(new Date("2026-05-25T13:00:20Z"));
+  raw.subscription.primary.reset_at = "2026-05-25T13:00:45.000Z";
+  const absolute = (await prepare()).sample.windows.fiveHour;
+  expect(absolute.resetsAt).toBe(raw.subscription.primary.reset_at);
+  expect(absolute).not.toHaveProperty("resetIdentityAt");
+});

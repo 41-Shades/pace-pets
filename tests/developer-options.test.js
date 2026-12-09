@@ -62,16 +62,15 @@ describe("PacePetsDeveloperOptions storage", () => {
       under50: "under50",
     });
     expect(options.BRAKE_INTENSITY_PREVIEW_VALUES).toEqual([
-      "0.55",
-      "0.45",
-      "0.35",
-      "0.25",
+      "0.24",
+      "0.20",
       "0.15",
+      "0.10",
       "0.05",
       "0.00",
     ]);
     expect(options.SPRINT_INTENSITY_PREVIEW_VALUES).toEqual([
-      "1.55",
+      "1.76",
       "2.00",
       "3.00",
       "4.00",
@@ -110,7 +109,7 @@ describe("PacePetsDeveloperOptions normalization", () => {
     expect(
       options.normalizeSplatTimeRemainingPreview("unsupported"),
     ).toBeNull();
-    expect(options.normalizeBrakeIntensityPreview("0.25")).toBe("0.25");
+    expect(options.normalizeBrakeIntensityPreview("0.24")).toBe("0.24");
     expect(options.normalizeBrakeIntensityPreview("unsupported")).toBeNull();
     expect(options.normalizeSprintIntensityPreview("4.00")).toBe("4.00");
     expect(options.normalizeSprintIntensityPreview("unsupported")).toBeNull();

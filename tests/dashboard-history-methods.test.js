@@ -104,6 +104,33 @@ function configureSummaryApp(app, { timeRemainingPercent }) {
 }
 
 describe("PacePetsDashboardApp alternate pace presentation", () => {
+  it.each(["splat", "singularity", "perfectZero"])(
+    "shows the matched %s hold in the comparison after expiry",
+    (stateKey) => {
+      const app = Object.create(globalThis.PacePetsDashboardApp.prototype);
+      app.USAGE_WINDOWS = globalThis.CodexUsageWindows;
+      app.WINDOW_SPECS = app.USAGE_WINDOWS.WINDOW_SPECS;
+      const resetsAt = "2026-05-25T12:00:00.000Z";
+      const windows = {
+        fiveHour: { remainingPercent: 0, resetsAt, windowMinutes: 300 },
+      };
+      app.currentHeldZeroStates = { fiveHour: { resetsAt, stateKey } };
+      const compare = () =>
+        app.alternatePaceRatioSummary(
+          windows,
+          "weekly",
+          { samples: [] },
+          Date.parse(resetsAt) + 120000,
+        );
+      expect(compare()).toMatchObject({
+        value: "0.00",
+        className: globalThis.PacePetsLogic.PACE_STATES[stateKey].className,
+      });
+      windows.fiveHour.resetsAt = "2026-05-25T12:01:00.000Z";
+      expect(compare()).toMatchObject({ value: "--", className: "" });
+    },
+  );
+
   it("omits an alternate pace summary when that window is unavailable", () => {
     const app = Object.create(globalThis.PacePetsDashboardApp.prototype);
     app.USAGE_WINDOWS = globalThis.CodexUsageWindows;

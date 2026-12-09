@@ -211,6 +211,31 @@ it("renders the committed history and status together if the dashboard reread fa
   );
 });
 
+it.each([false, true])(
+  "keeps a cached failure unless explicitly removed during a failed reread (removed %s)",
+  async (removed) => {
+    const { app, storageListener } = storageApp(async () => {
+      throw new Error("Read failed");
+    });
+    const failure = { ok: false, refreshedAt: "2026-05-25T12:01:00Z" };
+    app.currentRefreshStatus = failure;
+    const history = { samples: [{ id: "new" }] };
+    storageListener(
+      {
+        history: { newValue: history },
+        ...(removed && { status: { oldValue: failure } }),
+      },
+      "local",
+    );
+    await vi.waitFor(() =>
+      expect(app.renderHistory).toHaveBeenCalledWith(
+        history,
+        removed ? null : failure,
+      ),
+    );
+  },
+);
+
 describe("dashboard usage check deadline", () => {
   it("keeps a new deadline when the initial storage read resolves later", async () => {
     const key = "pacePetsManualRefreshCooldownUntil";

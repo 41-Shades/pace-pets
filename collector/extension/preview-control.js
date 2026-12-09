@@ -50,12 +50,12 @@
   }
 
   const PACE_STATE_PREVIEW_PERCENT_PAIRS = Object.freeze({
-    [PACE_STATES.criticalBehind.key]: pacePreviewPercentPair(0.45),
-    [PACE_STATES.wellBehind.key]: pacePreviewPercentPair(0.65),
+    [PACE_STATES.criticalBehind.key]: pacePreviewPercentPair(0.15),
+    [PACE_STATES.wellBehind.key]: pacePreviewPercentPair(0.4),
     [PACE_STATES.behind.key]: pacePreviewPercentPair(0.82),
     [PACE_STATES.on.key]: pacePreviewPercentPair(1.02),
     [PACE_STATES.ahead.key]: pacePreviewPercentPair(1.16),
-    [PACE_STATES.strongAhead.key]: pacePreviewPercentPair(1.4),
+    [PACE_STATES.strongAhead.key]: pacePreviewPercentPair(1.6),
     [PACE_STATES.wellAhead.key]: pacePreviewPercentPair(1.8),
   });
   const FORCED_PACE_STATE_PERCENT_PAIRS = Object.freeze({

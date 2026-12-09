@@ -88,6 +88,22 @@ describe("CodexRefreshStatus failure state", () => {
 });
 
 describe("CodexRefreshStatus normalization", () => {
+  it.each([
+    [null, null],
+    [0, 0],
+    ["0", 0],
+    [false, null],
+    [" ", null],
+  ])("round-trips badge ratio %j as %j", (badgePaceRatio, expected) => {
+    const status = globalThis.CodexRefreshStatus;
+    const success = status.successState({
+      badgePaceRatio,
+      refreshedAt: "2026-05-25T12:00:00.000Z",
+    });
+    const stored = status.normalizeRefreshStatus(success);
+    expect(status.normalizeRefreshStatus(stored).badgePaceRatio).toBe(expected);
+  });
+
   it("normalizes persisted refresh status shape", () => {
     expect(
       globalThis.CodexRefreshStatus.normalizeRefreshStatus({
